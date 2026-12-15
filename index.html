@@ -3,480 +3,654 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- Privacy: this page may not contact any server. connect-src 'none' blocks every fetch/XHR/beacon. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'none'; font-src 'self'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src https://api.open-meteo.com; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#0f1417">
+<meta name="theme-color" content="#0c1222">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Still Waters">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" href="icon-192.png">
 <title>Still Waters</title>
 <style>
 :root{
-  --bg:#0f1417; --panel:#172026; --panel2:#1e2a31; --ink:#e9e4da; --muted:#93a0a6; --line:#26343c;
-  --accent:#d9a55b; --accent-ink:#1a1208; --calm:#7fb3ad; --warn:#d98a7a;
+  --bg:#0c1222;--card:rgba(255,255,255,.06);--card2:rgba(255,255,255,.1);--line:rgba(255,255,255,.1);
+  --ink:#f3efe7;--soft:rgba(243,239,231,.68);--faint:rgba(243,239,231,.42);--gold:#e6b980;--copper:#c98a4b;
   --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
-  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  --top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px);
 }
+[hidden]{display:none!important}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--sans);min-height:100%}
-body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer}
-.wrap{max-width:560px;margin:0 auto;padding:18px 18px 110px}
-h1{font:600 1.05rem var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:6px 0 18px}
-h2{font:600 .78rem var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:26px 0 10px}
-.quote{background:linear-gradient(160deg,#1b262d,#141c21);border:1px solid var(--line);border-radius:18px;padding:22px 20px 16px}
-.quote p{font:1.28rem/1.5 var(--serif);margin:0 0 12px;text-wrap:pretty}
-.quote .src{color:var(--accent);font-size:.88rem}
-.quote .row{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
-.link{background:none;border:0;color:var(--muted);padding:8px 0;font-size:.88rem}
-.list{display:grid;gap:10px}
-.card{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 14px 14px 16px}
-.card .t{font-weight:600}
-.card .s{color:var(--muted);font-size:.85rem}
-.play{width:52px;height:52px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);font-size:1.2rem;display:grid;place-items:center}
-.card .edit{background:none;border:0;color:var(--muted);font-size:.85rem;padding:4px 0}
-.btn{border:1px solid var(--line);background:var(--panel2);border-radius:12px;padding:11px 16px}
-.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
-.btn.danger{color:var(--warn)}
-.btn.wide{width:100%}
-.tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(15,20,23,.96);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 8px calc(8px + env(safe-area-inset-bottom));backdrop-filter:blur(8px);z-index:5}
-.tabs button{background:none;border:0;color:var(--muted);font-size:.78rem;padding:6px 10px;display:flex;flex-direction:column;align-items:center;gap:2px}
-.tabs button[aria-current="true"]{color:var(--ink)}
-.tabs svg{width:22px;height:22px}
-label.f{display:block;margin:12px 0 4px;color:var(--muted);font-size:.85rem}
-input[type=text],input[type=number],select,textarea{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-textarea{min-height:90px;resize:vertical}
-.step{display:grid;grid-template-columns:70px 70px 1fr;gap:6px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px}
-.step input{padding:8px}.step input[type=text]{grid-column:1/-1}.step .tools{justify-content:flex-end}
-.step .tools{display:flex;gap:2px}
-.step .tools button{background:none;border:0;color:var(--muted);padding:6px 5px;font-size:1rem}
-.mini{font-size:.72rem;color:var(--muted);text-align:center}
-.toggle{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
-.toggle input{width:22px;height:22px;accent-color:var(--accent)}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center}
-.stat b{display:block;font:600 1.6rem var(--serif)}
-.stat span{color:var(--muted);font-size:.8rem}
-.log li{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:.92rem}
-.log{list-style:none;margin:0;padding:0}
-.q{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.q p{margin:0 0 6px;font-family:var(--serif)}
-.q .s{color:var(--muted);font-size:.82rem;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.q.off{opacity:.45}
-.note{color:var(--muted);font-size:.85rem}
-.hidden{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+input,select,textarea{font:inherit;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--gold)}
+a{color:var(--gold)}
+.view{display:none;min-height:100vh;padding-bottom:calc(30px + var(--bot))}
+.view.on{display:block;animation:fade .6s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.wrap{max-width:560px;margin:0 auto;padding:0 20px}
+h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
+
+/* Opening quote */
+#splash{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:40px 32px;transition:opacity 1.4s ease}
+#splash .bgimg{position:absolute;inset:0;opacity:.55}
+#splash .bgimg svg{width:100%;height:100%}
+#splash::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,12,24,.55),rgba(8,12,24,.75))}
+#splash .q{position:relative;z-index:1;max-width:520px;text-align:center;opacity:0;transform:translateY(8px);transition:opacity 1.6s ease,transform 1.6s ease}
+#splash.show .q{opacity:1;transform:none}
+#splash .qt{font-family:var(--serif);font-size:clamp(22px,6vw,30px);line-height:1.45}
+#splash .qs{margin-top:18px;color:var(--soft);font-size:14px;letter-spacing:.04em}
+#splash.gone{opacity:0;pointer-events:none}
+
+/* Home */
+.hero{position:relative;height:min(62vh,520px);overflow:hidden}
+.hero .scene{position:absolute;inset:-4%;animation:breathe 28s ease-in-out infinite alternate}
+.hero .scene svg{width:100%;height:100%;display:block}
+@keyframes breathe{from{transform:scale(1)}to{transform:scale(1.05)}}
+.hero::after{content:"";position:absolute;inset:auto 0 0 0;height:55%;background:linear-gradient(180deg,rgba(12,18,34,0),var(--bg))}
+.hero .top{position:absolute;z-index:2;left:0;right:0;top:calc(var(--top) + 14px);display:flex;justify-content:space-between;align-items:center;padding:0 20px}
+.chip{background:rgba(10,14,28,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:999px;padding:7px 13px;font-size:14px;color:var(--ink);display:inline-flex;gap:8px;align-items:center}
+.hero .greet{position:absolute;z-index:2;left:0;right:0;bottom:26px;text-align:center}
+.greet h1{font-size:clamp(34px,10vw,46px);text-shadow:0 2px 20px rgba(0,0,0,.35)}
+.greet .date{margin-top:6px;color:var(--soft);font-size:14px;letter-spacing:.06em}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:6px}
+.tile{background:var(--card);border-radius:18px;padding:16px 4px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;color:var(--soft)}
+.tile svg{width:26px;height:26px;stroke:var(--ink);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.tile:active{background:var(--card2)}
+.card{background:var(--card);border-radius:20px;padding:18px;margin-top:14px}
+.card h3{font-size:19px}
+.lbl{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin:26px 4px 10px}
+.week{display:flex;justify-content:space-between;margin-top:14px}
+.dot{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--faint);background:rgba(255,255,255,.06)}
+.dot.done{background:linear-gradient(145deg,#e6b980,#b9773f);color:#1b1206;font-weight:600}
+.dot.today{box-shadow:0 0 0 1.5px var(--gold)}
+.row2{display:flex;justify-content:space-between;align-items:baseline}
+.muted{color:var(--soft)}.small{font-size:13px}
+.links a{display:flex;justify-content:space-between;align-items:center;text-decoration:none;color:var(--ink);padding:14px 2px;border-bottom:1px solid var(--line)}
+.links a:last-child{border-bottom:0}
+.links a span:last-child{color:var(--faint)}
+.dayq{font-family:var(--serif);font-size:17px;line-height:1.5;color:var(--soft);text-align:center;padding:6px 10px 0}
+
+/* Timer screen */
+.bar{display:flex;align-items:center;justify-content:space-between;padding:calc(var(--top) + 12px) 16px 10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(12,18,34,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);z-index:5}
+.bar .ttl{font-family:var(--serif);font-size:19px}
+.ib{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:50%}
+.ib svg{width:22px;height:22px;stroke:var(--ink);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tabs{display:flex;gap:26px}
+.tabs button{font-family:var(--serif);font-size:19px;color:var(--faint);padding:6px 0;border-bottom:2px solid transparent}
+.tabs button.on{color:var(--ink);border-color:var(--ink)}
+.bellpick{margin-top:22px;text-align:center}
+.bellpick .cap{font-size:14px;color:var(--soft)}
+.carousel{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:0;padding:10px 0;scrollbar-width:none}
+.carousel::-webkit-scrollbar{display:none}
+.bw{flex:0 0 46%;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;opacity:.35;transition:opacity .3s}
+.bw:first-child{margin-left:27%}.bw:last-child{margin-right:27%}
+.bw.sel{opacity:1}
+.bw svg{width:150px;height:84px}
+.bw .nm{font-size:14px}
+.strikes{display:flex;justify-content:center;gap:16px;margin-top:4px}
+.strikes button{width:30px;height:30px;border-radius:50%;color:var(--faint);font-size:14px}
+.strikes button.on{color:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
+.rows{margin-top:22px}
+.rowb{width:100%;display:flex;justify-content:space-between;align-items:center;padding:17px 4px;border-top:1px solid var(--line);font-size:16px}
+.rowb:last-child{border-bottom:1px solid var(--line)}
+.rowb .v{color:var(--soft);display:flex;gap:8px;align-items:center}
+.rowb .v.none{color:var(--faint)}
+.rowb .v::after{content:"›";font-size:22px;line-height:1;color:var(--soft)}
+.go{display:flex;align-items:center;justify-content:space-between;margin:34px 8px 0}
+.vol,.more{width:70px;font-size:14px;color:var(--soft);display:flex;align-items:center;gap:6px}
+.more{justify-content:flex-end;font-size:22px;letter-spacing:2px}
+.play{width:96px;height:96px;border-radius:50%;border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;transition:transform .2s}
+.play:active{transform:scale(.95)}
+.play svg{width:34px;height:34px;fill:var(--ink);margin-left:5px}
+.preset{display:flex;align-items:center;gap:14px;padding:16px;background:var(--card);border-radius:18px;margin-top:12px}
+.preset .info{flex:1;text-align:left}
+.preset .info .n{font-family:var(--serif);font-size:19px}
+.preset .info .d{font-size:13px;color:var(--soft);margin-top:3px}
+.pp{width:46px;height:46px;border-radius:50%;border:1.3px solid var(--ink);display:flex;align-items:center;justify-content:center;flex:none}
+.pp svg{width:16px;height:16px;fill:var(--ink);margin-left:3px}
+.btn{display:block;width:100%;text-align:center;padding:14px;border-radius:14px;background:var(--card);margin-top:14px;font-size:15px}
+.btn.gold{background:linear-gradient(145deg,#e6b980,#c08043);color:#1b1206;font-weight:600}
+.btn.ghost{background:none;border:1px solid var(--line);color:var(--soft)}
+.btn.warn{background:none;color:#e89b8b}
+
+/* Sheets */
+#sheetBg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:30;opacity:0;pointer-events:none;transition:opacity .3s}
+#sheetBg.on{opacity:1;pointer-events:auto}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;background:#141b30;border-radius:24px 24px 0 0;max-height:86vh;overflow:auto;transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.8,.2,1);padding:10px 20px calc(24px + var(--bot))}
+#sheet.on{transform:none}
+#sheet .grab{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);margin:0 auto 14px}
+#sheet h2{font-size:22px;text-align:center;margin-bottom:14px}
+.opt{display:flex;justify-content:space-between;align-items:center;width:100%;padding:15px 4px;border-bottom:1px solid var(--line);text-align:left}
+.opt.on::after{content:"✓";color:var(--gold)}
+.ibell{display:flex;align-items:center;gap:14px;padding:14px 2px;border-bottom:1px solid var(--line)}
+.ibell .t{margin-left:auto;font-size:20px;color:var(--soft);font-variant-numeric:tabular-nums}
+.ibell .x{color:var(--faint);font-size:20px;padding:4px 8px}
+.mini svg{width:46px;height:26px}
+.tm{display:flex;gap:10px;align-items:center;justify-content:center}
+.tm input{width:84px;text-align:center;font-size:22px}
+.stage{display:grid;grid-template-columns:1fr 64px 64px 34px;gap:8px;align-items:center;margin-top:10px}
+.stage input{padding:9px 8px;text-align:center}
+.stage input.nm{text-align:left}
 
 /* Runner */
-#runner{position:fixed;inset:0;background:#05080a;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 20px env(safe-area-inset-bottom);user-select:none;-webkit-user-select:none;touch-action:manipulation}
-#runner .ring{position:relative;width:min(78vw,52vh,380px);aspect-ratio:1}
-#runner svg{width:100%;height:100%;transform:rotate(-90deg)}
-#runner .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 12%}
-#rTime{font:300 clamp(3.2rem,17vw,6rem)/1 var(--sans);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-#rStep{font:1.15rem var(--serif);margin-top:10px;color:var(--ink)}
-#rNext{color:var(--muted);font-size:.85rem;margin-top:6px;min-height:1.2em}
-#rTotal{color:var(--muted);font-size:.85rem;margin-top:22px;font-variant-numeric:tabular-nums}
-#rName{color:var(--muted);letter-spacing:.14em;text-transform:uppercase;font-size:.75rem;margin-bottom:22px}
-#rControls{display:flex;gap:14px;margin-top:28px;transition:opacity .4s}
-#rControls button{width:64px;height:64px;border-radius:50%;border:1px solid #2a363d;background:#0f171b;color:var(--ink);font-size:.8rem}
-#rControls button.main{width:76px;height:76px;background:var(--accent);color:var(--accent-ink);border:0;font-size:.95rem;font-weight:600}
-#rHint{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));color:#55636a;font-size:.75rem;text-align:center;left:0;right:0}
-#runner.dim{background:#000}
-#runner.dim #rTime,#runner.dim #rStep{color:#7a2a20}
-#runner.dim #rNext,#runner.dim #rTotal,#runner.dim #rName,#runner.dim #rHint{color:#3a1612}
-#runner.dim .track{stroke:#120706}
-#runner.dim .bar{stroke:#5a1f17}
-#runner.dim #rControls button{background:#0a0505;border-color:#2a0f0b;color:#7a2a20}
-#runner.dim #rControls button.main{background:#3a120d;color:#c0563f}
-#runner.faded #rControls{opacity:0;pointer-events:none}
-#done{position:fixed;inset:0;background:var(--bg);z-index:25;display:flex;flex-direction:column;justify-content:center;padding:30px 24px calc(30px + env(safe-area-inset-bottom));text-align:center}
-#done h3{font:1.6rem var(--serif);margin:0 0 6px}
-#done .quote{text-align:left;margin:26px 0}
+#runner{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;background:#070b16}
+#runner.on{display:flex}
+#runner .bgimg{position:absolute;inset:0;opacity:.45;transition:opacity 1s}
+#runner .bgimg svg{width:100%;height:100%}
+#runner::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,rgba(7,11,22,.35),rgba(7,11,22,.85));z-index:1}
+#runner>*:not(.bgimg){position:relative;z-index:2}
+#runner .stg{font-family:var(--serif);font-size:20px;color:var(--soft);min-height:28px}
+.ringw{position:relative;width:min(78vw,330px);height:min(78vw,330px);margin:22px 0}
+.ringw svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ringw circle{fill:none;stroke-width:3}
+.ringw .tr{stroke:rgba(255,255,255,.12)}
+.ringw .pg{stroke:var(--gold);stroke-linecap:round;transition:stroke-dashoffset .9s linear}
+#rTime{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:clamp(52px,17vw,76px);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+#runner .nx{color:var(--faint);font-size:14px;min-height:20px}
+.rctl{display:flex;gap:14px;margin-top:34px;transition:opacity .6s}
+.rctl button{padding:12px 20px;border-radius:999px;background:rgba(255,255,255,.08);font-size:15px}
+#runner.faded .rctl,#runner.faded .nx{opacity:0}
+#runner.dim .bgimg{opacity:.08}
+#runner.dim #rTime,#runner.dim .stg{color:#a2403a}
+#runner.dim .pg{stroke:#7a2f2a}
+#runner.dim .rctl button{color:#7a2f2a;background:rgba(122,47,42,.12)}
+#done{position:fixed;inset:0;z-index:41;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;background:#0c1222}
+#done.on{display:flex;animation:fade 1.2s}
+#done h2{font-size:32px}
+#done p{color:var(--soft)}
+
+/* Sleep */
+.qual{display:flex;gap:8px;justify-content:center;margin-top:8px}
+.qual button{width:44px;height:44px;border-radius:50%;background:var(--card);font-size:18px;color:var(--faint)}
+.qual button.on{background:linear-gradient(145deg,#a8b8e6,#5e6fa8);color:#0c1222}
+.night{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+.night .bar2{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.07);overflow:hidden}
+.night .bar2 i{display:block;height:100%;background:linear-gradient(90deg,#5e6fa8,#a8b8e6);border-radius:4px}
+.night .h{width:52px;text-align:right;font-variant-numeric:tabular-nums}
+.big{font-family:var(--serif);font-size:44px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field label{display:block;font-size:13px;color:var(--soft);margin-bottom:6px}
+.toggle{display:flex;justify-content:space-between;align-items:center;padding:14px 2px;border-bottom:1px solid var(--line)}
+.sw{appearance:none;-webkit-appearance:none;width:50px;height:30px;border-radius:15px;background:rgba(255,255,255,.15);position:relative;border:0;padding:0;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+.sw:checked{background:#c08043}.sw:checked::after{left:23px}
+.note{font-size:13px;color:var(--faint);line-height:1.5;margin-top:10px}
 </style>
 </head>
 <body>
-<div class="wrap" id="app">
-  <!-- HOME -->
-  <section id="v-home">
-    <h1 id="greet">Still Waters</h1>
-    <div class="quote" id="quoteBox">
-      <p id="qText"></p>
-      <div class="row"><span class="src" id="qSrc"></span><button class="link" id="qNext" type="button">Another</button></div>
-    </div>
-    <h2>Your practices</h2>
-    <div class="list" id="practiceList"></div>
-    <div style="margin-top:14px"><button class="btn wide" id="newPractice" type="button">+ New timer or sequence</button></div>
-  </section>
 
-  <!-- EDITOR -->
-  <section id="v-edit" class="hidden">
-    <h1 id="editTitle">Edit</h1>
-    <label class="f" for="eName">Name</label>
-    <input type="text" id="eName" placeholder="Morning sit">
-    <label class="f" for="ePrep">Settle-in countdown before the start bell (seconds)</label>
-    <input type="number" id="ePrep" min="0" max="600" inputmode="numeric">
-    <h2>Steps</h2>
-    <p class="note" style="margin-top:-4px">One step = a simple timer. Add more steps for a sequence; a bell marks each change.</p>
-    <div class="list" id="stepList"></div>
-    <div style="margin-top:10px"><button class="btn wide" id="addStep" type="button">+ Add step</button></div>
-    <h2>Bells</h2>
-    <div class="toggle"><span>Start bell</span><input type="checkbox" id="eStartBell"></div>
-    <div class="toggle"><span>Bell between steps</span><input type="checkbox" id="eStepBell"></div>
-    <label class="f" for="eEndBell">Ending bell</label><select id="eEndBell"><option value="1">One strike</option><option value="2">Two strikes</option><option value="3">Three strikes</option><option value="0">None</option></select>
-    <label class="f" for="eInterval">Soft interval bell every … minutes (0 = off)</label>
-    <input type="number" id="eInterval" min="0" max="120" inputmode="numeric">
-    <label class="f" for="eAmbient">Background sound</label>
-    <select id="eAmbient"><option value="none">Silence</option><option value="brown">Soft rain (brown noise)</option><option value="ocean">Slow waves</option></select>
-    <label class="f" for="eNote">Note to self (shown when it starts)</label>
-    <input type="text" id="eNote" placeholder="e.g. Psalm 46:10">
-    <div style="display:grid;gap:10px;margin-top:22px">
-      <button class="btn primary" id="saveP" type="button">Save</button>
-      <div class="row2"><button class="btn" id="dupP" type="button">Duplicate</button><button class="btn danger" id="delP" type="button">Delete</button></div>
-      <button class="btn" id="cancelP" type="button">Cancel</button>
-    </div>
-  </section>
+<div id="splash"><div class="bgimg" id="splashImg"></div><div class="q"><div class="qt" id="sqText"></div><div class="qs" id="sqSrc"></div></div></div>
 
-  <!-- QUOTES -->
-  <section id="v-quotes" class="hidden">
-    <h1>Quotes</h1>
-    <p class="note">These greet you when you open the app. Tap a quote to edit it, untick to rest it.</p>
-    <div style="display:grid;gap:8px;margin:14px 0">
-      <textarea id="qNew" placeholder="Paste a line from a book you love"></textarea>
-      <input type="text" id="qNewSrc" placeholder="Book and author (e.g. Proverbs 4:23)">
-      <button class="btn primary" id="qAdd" type="button">Add quote</button>
-    </div>
-    <div class="list" id="quoteList"></div>
-  </section>
-
-  <!-- LOG -->
-  <section id="v-log" class="hidden">
-    <h1>Practice log</h1>
-    <div class="row2" style="grid-template-columns:1fr 1fr 1fr">
-      <div class="stat"><b id="sStreak">0</b><span>day streak</span></div>
-      <div class="stat"><b id="sWeek">0</b><span>min this week</span></div>
-      <div class="stat"><b id="sTotal">0</b><span>sessions</span></div>
-    </div>
-    <h2>Recent</h2>
-    <ul class="log" id="logList"></ul>
-    <p class="note" id="logOffNote" style="margin-top:14px"></p>
-  </section>
-
-  <!-- SETTINGS -->
-  <section id="v-settings" class="hidden">
-    <h1>Settings</h1>
-    <label class="f" for="sSound">Bell sound</label>
-    <select id="sSound"><option value="copper">Copper bowl (warm, long ring)</option><option value="mine">My own bell recording</option><option value="bowl">Singing bowl</option><option value="bell">Temple bell</option><option value="gong">Deep gong</option><option value="wood">Wood block</option></select>
-    <label class="f" for="sVol">Bell volume</label>
-    <input type="range" id="sVol" min="0.1" max="1" step="0.05" style="width:100%;accent-color:var(--accent)">
-    <div id="mineBox" class="hidden" style="margin-top:10px"><p class="note">Pick a short sound file (for example a recording of your copper bowl). It is stored only on this phone.</p><button class="btn" id="mineBtn" type="button">Choose sound file</button> <span class="note" id="mineName"></span><input type="file" id="mineFile" accept="audio/*" class="hidden"></div>
-    <div style="margin-top:10px"><button class="btn" id="sTest" type="button">Play the bell</button></div>
-    <div class="toggle" style="margin-top:10px"><span>Start in night mode (dim red numbers)</span><input type="checkbox" id="sDim"></div>
-    <div class="toggle"><span>Keep a practice log on this phone</span><input type="checkbox" id="sLog"></div>
-    <h2>Backup</h2>
-    <p class="note">Everything lives only on this phone. Save a backup file now and then (to Files or iCloud Drive) so a new phone can restore it.</p>
-    <div class="row2" style="margin-top:10px"><button class="btn" id="exportB" type="button">Save backup</button><button class="btn" id="importB" type="button">Restore backup</button></div>
-    <input type="file" id="importFile" accept="application/json,.json" class="hidden">
-    <h2>Privacy</h2>
-    <p class="note">No account, no internet, no tracking. This app is blocked from contacting any server, so nothing you do here can leave the phone. Your timers, quotes and log are stored only in this phone's app storage.</p>
-    <p class="note" id="wlNote"></p>
-    <p class="note" style="margin-top:20px">Still Waters · v1</p>
-  </section>
-</div>
-
-<nav class="tabs" id="tabs">
-  <button data-v="home" aria-current="true" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Practice</button>
-  <button data-v="quotes" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 5h14v11H9l-4 3z"/></svg>Quotes</button>
-  <button data-v="log" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 19V9M12 19V5M19 19v-7"/></svg>Log</button>
-  <button data-v="settings" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>Settings</button>
-</nav>
-
-<!-- RUNNER -->
-<div id="runner" class="hidden" aria-live="polite">
-  <div id="rName"></div>
-  <div class="ring">
-    <svg viewBox="0 0 200 200"><circle class="track" cx="100" cy="100" r="92" fill="none" stroke="#141d22" stroke-width="5"/><circle class="bar" id="rBar" cx="100" cy="100" r="92" fill="none" stroke="#d9a55b" stroke-width="5" stroke-linecap="round" stroke-dasharray="578.05" stroke-dashoffset="0"/></svg>
-    <div class="center"><div id="rTime">00:00</div><div id="rStep"></div><div id="rNext"></div></div>
+<!-- HOME -->
+<section class="view" id="v-home">
+  <div class="hero">
+    <div class="scene" id="heroScene"></div>
+    <div class="top"><span class="chip" id="streakChip">0 days</span><button class="chip" id="wxChip" hidden></button></div>
+    <div class="greet"><h1 id="greet">Good morning</h1><div class="date" id="today"></div></div>
   </div>
-  <div id="rTotal"></div>
-  <div id="rControls">
-    <button id="rDim" type="button">Night</button>
-    <button id="rPause" class="main" type="button">Pause</button>
-    <button id="rStop" type="button">End</button>
+  <div class="wrap">
+    <div class="tiles">
+      <button class="tile" data-go="timer"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg>Timer</button>
+      <button class="tile" data-go="presets"><svg viewBox="0 0 24 24"><path d="M3 18c3-1 6-1 9 0s6 1 9 0M6 14c2-5 10-5 12 0"/><circle cx="12" cy="7" r="2.2"/></svg>Practice</button>
+      <button class="tile" data-go="sleep"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Sleep</button>
+      <button class="tile" data-go="settings"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>More</button>
+    </div>
+    <p class="dayq" id="dayQuote"></p>
+    <div class="card" id="journeyCard">
+      <div class="row2"><span class="muted small">Your practice</span><span class="muted small" id="weekMin"></span></div>
+      <h3 id="streakLine" style="margin-top:4px">Day 1</h3>
+      <div class="week" id="weekDots"></div>
+    </div>
+    <div class="card" id="sleepCard" style="cursor:pointer">
+      <div class="row2"><span class="muted small">Last night</span><span class="muted small" id="sleepAvg"></span></div>
+      <h3 id="sleepLine" style="margin-top:4px">Log your sleep</h3>
+    </div>
+    <div class="lbl">For today</div>
+    <div class="card links" id="links" style="padding-top:4px;padding-bottom:4px"></div>
   </div>
-  <div id="rHint">Screen stays on. Tap anywhere to show or hide the buttons.</div>
-</div>
+</section>
 
-<div id="done" class="hidden">
-  <h3>Well done.</h3>
-  <div class="note" id="doneSub"></div>
-  <div class="quote"><p id="dText"></p><div class="src" id="dSrc"></div></div>
-  <button class="btn primary wide" id="doneOk" type="button">Close</button>
+<!-- TIMER / PRESET EDIT -->
+<section class="view" id="v-timer">
+  <div class="bar">
+    <button class="ib" id="tBack"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <div class="tabs" id="tTabs"><button data-t="timer">Timer</button><button data-t="presets">Presets</button></div>
+    <div class="ttl" id="tTitle" hidden></div>
+    <button class="ib" data-go="settings" id="tGear"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+  <div class="wrap" id="timerPane">
+    <div class="bellpick"><div class="cap">Starting bell</div>
+      <div class="carousel" id="carousel"></div>
+      <div class="strikes" id="sStrikes"></div>
+    </div>
+    <div class="rows">
+      <button class="rowb" id="rDur"><span>Duration</span><span class="v" id="vDur"></span></button>
+      <button class="rowb" id="rInt"><span>Interval bells</span><span class="v" id="vInt"></span></button>
+      <button class="rowb" id="rAmb"><span>Ambient sound</span><span class="v" id="vAmb"></span></button>
+      <button class="rowb" id="rEnd"><span>Ending bell</span><span class="v" id="vEnd"></span></button>
+    </div>
+    <div class="go">
+      <button class="vol" id="volBtn"><svg viewBox="0 0 24 24" width="18" height="18" style="fill:var(--soft)"><path d="M4 9h4l5-4v14l-5-4H4z"/></svg><span id="volTxt">80%</span></button>
+      <button class="play" id="playBtn" aria-label="Start"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></button>
+      <button class="more" id="moreBtn" aria-label="More">•••</button>
+    </div>
+    <p class="note" style="text-align:center" id="prepNote"></p>
+  </div>
+  <div class="wrap" id="presetPane" hidden>
+    <div id="presetList"></div>
+    <button class="btn ghost" id="newPreset">+ New preset</button>
+  </div>
+</section>
+
+<!-- SLEEP -->
+<section class="view" id="v-sleep">
+  <div class="bar"><button class="ib" data-go="home"><svg viewBox="0 0 24 24"><path d="M15 18 9 12l6-6"/></svg></button><div class="ttl">Sleep</div><span class="ib"></span></div>
+  <div class="wrap">
+    <div class="card" style="text-align:center">
+      <div class="muted small">Average, last 7 nights</div>
+      <div class="big" id="slAvg">–</div>
+      <div class="muted small" id="slSub"></div>
+    </div>
+    <div class="lbl">Last night</div>
+    <div class="card">
+      <div class="two">
+        <div class="field"><label>Went to bed</label><input type="time" id="slBed" value="21:30"></div>
+        <div class="field"><label>Woke up</label><input type="time" id="slWake" value="04:30"></div>
+      </div>
+      <div class="field" style="margin-top:14px"><label>How rested do you feel?</label><div class="qual" id="slQual"></div></div>
+      <div class="field" style="margin-top:14px"><label>Note (optional)</label><input id="slNote" placeholder="Woke at 2, read Psalm 4…"></div>
+      <button class="btn gold" id="slSave">Save</button>
+    </div>
+    <div class="lbl">Recent nights</div>
+    <div class="card" id="slList" style="padding-top:6px;padding-bottom:6px"></div>
+    <p class="note">Your sleep notes stay only on this phone. Nobody else can see them, including Claude.</p>
+  </div>
+</section>
+
+<!-- SETTINGS -->
+<section class="view" id="v-settings">
+  <div class="bar"><button class="ib" data-go="back"><svg viewBox="0 0 24 24"><path d="M15 18 9 12l6-6"/></svg></button><div class="ttl">More</div><span class="ib"></span></div>
+  <div class="wrap">
+    <div class="lbl">Practice</div>
+    <div class="card">
+      <div class="toggle"><span>Settle-in before the bell</span><span><select id="stPrep" style="width:auto"><option value="0">None</option><option value="5">5 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="30">30 s</option></select></span></div>
+      <div class="toggle"><span>Night mode while practising</span><input type="checkbox" class="sw" id="stDim"></div>
+      <div class="field" style="margin-top:14px"><label>My own bell recording</label><input type="file" id="stMine" accept="audio/*"><div class="note" id="stMineNote"></div></div>
+    </div>
+    <div class="lbl">Home screen</div>
+    <div class="card">
+      <div class="toggle"><span>Show the weather</span><input type="checkbox" class="sw" id="stWx"></div>
+      <p class="note">When this is on and you have signal, the app asks open-meteo.com for Mérida's weather. It sends only the city's map position, with no account, no name and no tracking, and it hides the weather when you're offline. Turn it off and the app never goes online.</p>
+      <div class="toggle"><span>Opening quote</span><input type="checkbox" class="sw" id="stSplash"></div>
+    </div>
+    <div class="lbl">Links at the bottom of home</div>
+    <div class="card" id="linkEdit"></div>
+    <div class="lbl">Opening quotes</div>
+    <div class="card"><button class="btn ghost" id="quoteEditBtn" style="margin-top:0">Edit quotes</button></div>
+    <div class="lbl">Your practice log</div>
+    <div class="card" id="logList" style="padding-top:6px;padding-bottom:6px"></div>
+    <div class="lbl">Backup</div>
+    <div class="card">
+      <button class="btn" id="exportBtn" style="margin-top:0">Save a backup file</button>
+      <label class="btn ghost" style="cursor:pointer">Restore from a backup<input type="file" id="importFile" accept="application/json,.json" hidden></label>
+      <p class="note">Everything (presets, practice log, sleep notes, quotes) lives only in this app on this phone. Nothing is sent anywhere. A backup file is the only copy outside the app, and only you decide where it goes.</p>
+    </div>
+  </div>
+</section>
+
+<div id="sheetBg"></div>
+<div id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
+
+<div id="runner"><div class="bgimg" id="runImg"></div>
+  <div class="stg" id="rStage"></div>
+  <div class="ringw"><svg viewBox="0 0 200 200"><circle class="tr" cx="100" cy="100" r="92"/><circle class="pg" id="rRing" cx="100" cy="100" r="92" stroke-dasharray="578.05" stroke-dashoffset="0"/></svg><div id="rTime">0:00</div></div>
+  <div class="nx" id="rNext"></div>
+  <div class="rctl"><button id="rDim">Night</button><button id="rPause">Pause</button><button id="rEnd2">End</button></div>
 </div>
+<div id="done"><h2 id="doneH">Well done</h2><p id="doneP"></p><button class="btn ghost" id="doneBtn" style="max-width:240px">Close</button></div>
 
 <script>
-(function(){
 "use strict";
-const KEY="stillwaters.v1";
-const uid=()=>Math.random().toString(36).slice(2,10);
 const $=id=>document.getElementById(id);
-const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const KEY="stillwaters.v2";
+const uid=()=>Math.random().toString(36).slice(2,10);
+const pad=n=>String(n).padStart(2,"0");
+const fmt=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${pad(m)}:${pad(x)}`:`${m}:${pad(x)}`};
+const mmss=s=>`${pad(Math.floor(s/60))}:${pad(s%60)}`;
+const dayKey=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 
-/* ---------- Starter content (all editable in the app) ---------- */
+/* ---------- Content (all editable) ---------- */
 const SEED_QUOTES=[
- ["Be still, and know that I am God.","Psalm 46:10 (KJV)"],
- ["Keep thy heart with all diligence; for out of it are the issues of life.","Proverbs 4:23 (KJV)"],
- ["And in the morning, rising up a great while before day, he went out, and departed into a solitary place, and there prayed.","Mark 1:35 (KJV)"],
- ["They are new every morning: great is thy faithfulness.","Lamentations 3:23 (KJV)"],
- ["Search me, O God, and know my heart: try me, and know my thoughts.","Psalm 139:23 (KJV)"],
- ["Commit thy works unto the LORD, and thy thoughts shall be established.","Proverbs 16:3 (KJV)"],
- ["Trust in the LORD with all thine heart; and lean not unto thine own understanding.","Proverbs 3:5 (KJV)"],
- ["They that wait upon the LORD shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint.","Isaiah 40:31 (KJV)"],
- ["Be not conformed to this world: but be ye transformed by the renewing of your mind.","Romans 12:2 (KJV)"],
- ["But thou, when thou prayest, enter into thy closet, and when thou hast shut thy door, pray to thy Father which is in secret.","Matthew 6:6 (KJV)"],
- ["Charity suffereth long, and is kind … thinketh no evil.","1 Corinthians 13:4-5 (KJV)"],
- ["There is treasure to be desired and oil in the dwelling of the wise.","Proverbs 21:20 (KJV)"],
- ["Who can make the muddy water clear? Let it be still, and it will gradually become clear.","Tao Te Ching, ch. 15"],
- ["He who overcomes others is strong; he who overcomes himself is mighty.","Tao Te Ching, ch. 33"],
- ["A journey of a thousand li begins with a single step.","Tao Te Ching, ch. 64"],
- ["A part of all I earn is mine to keep.","The Richest Man in Babylon, George S. Clason"],
- ["Where the determination is, the way can be found.","The Richest Man in Babylon, George S. Clason"],
- ["Better a little caution than a great regret.","The Richest Man in Babylon, George S. Clason"],
- ["Discipline is the bridge between goals and accomplishment.","Jim Rohn"],
- ["Either you run the day or the day runs you.","Jim Rohn"],
- ["Take care of your body. It's the only place you have to live.","Jim Rohn"],
- ["Success is nothing more than a few simple disciplines, practiced every day.","Jim Rohn"],
- ["Solitude is the furnace of transformation.","Henri Nouwen, The Way of the Heart"]
+ ["Be still, and know that I am God.","Psalm 46:10 (KJV)","lake"],
+ ["Keep thy heart with all diligence; for out of it are the issues of life.","Proverbs 4:23 (KJV)","field"],
+ ["And in the morning, rising up a great while before day, he went out, and departed into a solitary place, and there prayed.","Mark 1:35 (KJV)","mountains"],
+ ["They are new every morning: great is thy faithfulness.","Lamentations 3:23 (KJV)","sea"],
+ ["Search me, O God, and know my heart: try me, and know my thoughts.","Psalm 139:23 (KJV)","night"],
+ ["Commit thy works unto the LORD, and thy thoughts shall be established.","Proverbs 16:3 (KJV)","path"],
+ ["Trust in the LORD with all thine heart; and lean not unto thine own understanding.","Proverbs 3:5 (KJV)","path"],
+ ["They that wait upon the LORD shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint.","Isaiah 40:31 (KJV)","mountains"],
+ ["Be not conformed to this world: but be ye transformed by the renewing of your mind.","Romans 12:2 (KJV)","sea"],
+ ["But thou, when thou prayest, enter into thy closet, and when thou hast shut thy door, pray to thy Father which is in secret.","Matthew 6:6 (KJV)","night"],
+ ["Charity suffereth long, and is kind … thinketh no evil.","1 Corinthians 13:4-5 (KJV)","field"],
+ ["There is treasure to be desired and oil in the dwelling of the wise.","Proverbs 21:20 (KJV)","field"],
+ ["Who can make the muddy water clear? Let it be still, and it will gradually become clear.","Tao Te Ching, ch. 15","lake"],
+ ["He who overcomes others is strong; he who overcomes himself is mighty.","Tao Te Ching, ch. 33","mountains"],
+ ["A journey of a thousand li begins with a single step.","Tao Te Ching, ch. 64","path"],
+ ["A part of all I earn is mine to keep.","The Richest Man in Babylon, George S. Clason","field"],
+ ["Where the determination is, the way can be found.","The Richest Man in Babylon, George S. Clason","path"],
+ ["Better a little caution than a great regret.","The Richest Man in Babylon, George S. Clason","lake"],
+ ["Discipline is the bridge between goals and accomplishment.","Jim Rohn","path"],
+ ["Either you run the day or the day runs you.","Jim Rohn","sea"],
+ ["Take care of your body. It's the only place you have to live.","Jim Rohn","field"],
+ ["Success is nothing more than a few simple disciplines, practiced every day.","Jim Rohn","mountains"],
+ ["Solitude is the furnace of transformation.","Henri Nouwen, The Way of the Heart","night"]
 ];
-const SEED_PRACTICES=[
- {name:"Example: 20 minute sit",prep:10,steps:[["Sit",20*60]],interval:0,startBell:true,stepBell:true,endBell:1,ambient:"none",note:""}
+const SEED_LINKS=[
+ ["Weekly Discipleship Guide","https://claude.ai/artifact/GrwyP5RQsJPCXxF7YCJkPG"],
+ ["Today's reading (KJV)","https://www.biblegateway.com/passage/?search=Psalm%2046&version=KJV"],
+ ["Lakepointe sermons","https://www.youtube.com/@LakepointeChurch/videos"],
+ ["Command Board","https://claude.ai/artifact/JKPW1MKu5vUvs7sSkmEq77"]
 ];
+const mkTimer=(name,min,ints=[])=>({id:uid(),name,start:{sound:"copper",n:1},stages:[{name:"Meditation",sec:min*60}],intervals:ints.map(m=>({at:m*60,n:1})),ambient:"none",end:{sound:"copper",n:1}});
 function seed(){
-  return {
-    practices:SEED_PRACTICES.map(p=>({id:uid(),...p,steps:p.steps.map(([name,sec])=>({id:uid(),name,sec}))})),
-    quotes:SEED_QUOTES.map(([text,src])=>({id:uid(),text,src,on:true})),
-    log:[],
-    settings:{sound:"copper",vol:0.8,dim:false,logOn:true,custom:null}
+  return{
+    quick:mkTimer("Timer",12),
+    presets:[mkTimer("Morning Sitting",30),mkTimer("Preparatory Asanas",12,[3,6,9]),mkTimer("Breath work and aum chanting",10)],
+    quotes:SEED_QUOTES.map(([text,src,scene])=>({id:uid(),text,src,scene,on:true})),
+    links:SEED_LINKS.map(([name,url])=>({id:uid(),name,url})),
+    log:[],sleep:[],
+    settings:{vol:.8,prep:10,dim:false,weather:true,splash:true,custom:null}
   };
 }
 let S;
-try{S=JSON.parse(localStorage.getItem(KEY));}catch(e){S=null}
-if(!S||!Array.isArray(S.practices)){S=seed();save();}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){alertSoft("Could not save on this phone.")}}
-function alertSoft(m){console.warn(m)}
-if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(()=>{})}
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.presets){S=seed()}else{S={...seed(),...S,settings:{...seed().settings,...S.settings}}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert("This phone's storage is full, so the last change was not saved.")}}
+save();
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+
+/* ---------- Scenes: a quiet landscape drawn on the phone (no image files) ---------- */
+function rng(s){s=s%2147483647;if(s<=0)s+=2147483646;return()=>(s=s*16807%2147483647)/2147483647}
+function hash(str){let h=2166136261;for(const c of str){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return Math.abs(h)}
+function tod(d=new Date()){const h=d.getHours();return h>=4&&h<10?"dawn":h>=10&&h<16?"day":h>=16&&h<20?"dusk":"night"}
+const PAL={
+ dawn:{sky:["#26345e","#8c6f97","#f0b694","#f8d9b6"],orb:"#fff0d6",glow:"#ffd7a8",h:["#7d6f8f","#5a5274","#3a3756","#232339"],w:["#9c8aa8","#3d3a5a"]},
+ day:{sky:["#4f7fae","#86add0","#c9dde6","#eef0e6"],orb:"#fffbec",glow:"#fff3cf",h:["#9db3b0","#6f918d","#4b6c69","#2f4a49"],w:["#a7c3cf","#4e7378"]},
+ dusk:{sky:["#16203f","#4f3d6e","#b5677a","#eea27e"],orb:"#ffd2a0",glow:"#ff9f7a",h:["#5b4566","#3e3152","#2a2240","#19162b"],w:["#b5768a","#2a2443"]},
+ night:{sky:["#050915","#0b1431","#16224a","#2a3766"],orb:"#eef1f8",glow:"#b8c6f0",h:["#1f2a4c","#162040","#0f1631","#090e22"],w:["#2a3a6a","#0a1028"]}
+};
+function ridge(r,base,amp,rough,peaks){
+  const ph=[r()*6.28,r()*6.28,r()*6.28],fr=[1+r()*1.5,3+r()*3,8+r()*6];let d=`M-10,320 L-10,${base}`;
+  for(let x=-10;x<=410;x+=5){const t=x/400;let y=base-amp*(.55*Math.sin(t*fr[0]*3.14+ph[0])+.3*Math.sin(t*fr[1]*3.14+ph[1])*rough+.15*Math.sin(t*fr[2]*3.14+ph[2])*rough);
+    if(peaks){const p=Math.abs(((t*peaks+ph[0])%1)-.5)*2;y-=amp*(1-p)*1.1}d+=` L${x},${y.toFixed(1)}`}
+  return d+" L410,320 Z";
+}
+function scene(theme,seedStr,when){
+  const r=rng(hash(seedStr+theme)),P=PAL[when||tod()],id="g"+hash(seedStr+theme+(when||"")).toString(36);
+  const water=theme==="lake"||theme==="sea",horizon=theme==="sea"?196:theme==="lake"?205:999;
+  const ox=80+r()*240,oy=when==="day"?60+r()*30:when==="night"?50+r()*40:(water?horizon-30:150)-r()*30,orb=when==="night"?14:22;
+  let s=`<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>
+  <linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1">${P.sky.map((c,i)=>`<stop offset="${i/(P.sky.length-1)}" stop-color="${c}"/>`).join("")}</linearGradient>
+  <radialGradient id="${id}g"><stop offset="0" stop-color="${P.glow}" stop-opacity=".75"/><stop offset="1" stop-color="${P.glow}" stop-opacity="0"/></radialGradient>
+  <linearGradient id="${id}w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.w[0]}"/><stop offset="1" stop-color="${P.w[1]}"/></linearGradient>
+  <linearGradient id="${id}f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient></defs>
+  <rect width="400" height="300" fill="url(#${id}s)"/>`;
+  if(when==="night"||theme==="night"){for(let i=0;i<70;i++){s+=`<circle cx="${(r()*400).toFixed(1)}" cy="${(r()*170).toFixed(1)}" r="${(r()*.9+.2).toFixed(2)}" fill="#fff" opacity="${(r()*.7+.2).toFixed(2)}"/>`}}
+  s+=`<circle cx="${ox}" cy="${oy}" r="${orb*5}" fill="url(#${id}g)"/><circle cx="${ox}" cy="${oy}" r="${orb}" fill="${P.orb}" opacity=".95"/>`;
+  if(when!=="night"&&when!=="day"){for(let i=0;i<3;i++){const cy=40+r()*90,cx=r()*400;s+=`<ellipse cx="${cx}" cy="${cy}" rx="${60+r()*80}" ry="${3+r()*4}" fill="${P.glow}" opacity=".18"/>`}}
+  if(theme==="sea"){
+    s+=`<rect y="${horizon}" width="400" height="${300-horizon}" fill="url(#${id}w)"/>`;
+  }else{
+    const mtn=theme==="mountains";
+    s+=`<path d="${ridge(r,mtn?150:175,mtn?55:22,mtn?1:.6,mtn?2.2+r()*1.5:0)}" fill="${P.h[0]}" opacity=".85"/>`;
+    s+=`<path d="${ridge(r,mtn?185:195,mtn?40:18,mtn?.9:.5,mtn?1.6+r():0)}" fill="${P.h[1]}"/>`;
+    if(theme==="lake"){s+=`<rect y="${horizon}" width="400" height="${300-horizon}" fill="url(#${id}w)"/>`}
+    else{s+=`<path d="${ridge(r,225,14,.4,0)}" fill="${P.h[2]}"/><path d="${ridge(r,262,10,.3,0)}" fill="${P.h[3]}"/>`}
+  }
+  if(water){
+    for(let i=0;i<9;i++){const y=horizon+6+i*i*1.3,w=(40-i*3)*(1+r()*.4);s+=`<rect x="${ox-w/2+(r()-.5)*8}" y="${y}" width="${w}" height="1.4" rx=".7" fill="${P.orb}" opacity="${(.55-i*.05).toFixed(2)}"/>`}
+    for(let i=0;i<14;i++){const y=horizon+8+r()*(300-horizon-10),x=r()*400;s+=`<rect x="${x}" y="${y}" width="${10+r()*40}" height=".8" fill="#fff" opacity=".12"/>`}
+    if(theme==="lake")s+=`<path d="${ridge(r,292,8,.3,0)}" fill="${P.h[3]}"/>`;
+  }
+  if(theme==="field"){const tx=60+r()*280,ty=232;s+=`<g fill="${P.h[3]}"><rect x="${tx-2}" y="${ty-28}" width="4" height="30"/><circle cx="${tx}" cy="${ty-40}" r="17"/><circle cx="${tx-13}" cy="${ty-32}" r="12"/><circle cx="${tx+13}" cy="${ty-33}" r="12"/><circle cx="${tx}" cy="${ty-54}" r="11"/></g>`}
+  if(theme==="path"){const sx=150+r()*100,ex=sx+(r()-.5)*90,ey=228;s+=`<path d="M${sx-70},300 Q${sx-10},262 ${ex-1.5},${ey} L${ex+1.5},${ey} Q${sx+40},262 ${sx+70},300 Z" fill="${P.glow}" opacity=".22"/><path d="M${sx-70},300 Q${sx-10},262 ${ex-1.5},${ey}" stroke="${P.glow}" stroke-opacity=".25" fill="none"/>`}
+  if(when==="day"){for(let i=0;i<2;i++){const bx=r()*360+20,by=50+r()*60;s+=`<path d="M${bx-5},${by} q5,-4 5,0 q0,-4 5,0" stroke="${P.h[3]}" stroke-width="1" fill="none" opacity=".6"/>`}}
+  s+=`<rect width="400" height="300" fill="url(#${id}f)"/></svg>`;
+  return s;
+}
+
+/* ---------- Today's quote (one per day, so the picture matches it) ---------- */
+function todaysQuote(){
+  const on=S.quotes.filter(q=>q.on);if(!on.length)return null;
+  const d=new Date(),n=Math.floor((d-new Date(d.getFullYear(),0,0))/864e5)+d.getFullYear()*7;
+  return on[n%on.length];
+}
+function themeOf(q){return q&&q.scene?q.scene:"lake"}
 
 /* ---------- Navigation ---------- */
-let view="home";
+let cur="home",prev="home";
 function show(v){
-  view=v;
-  ["home","edit","quotes","log","settings"].forEach(x=>$("v-"+x).classList.toggle("hidden",x!==v));
-  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-current",String(b.dataset.v===v||(v==="edit"&&b.dataset.v==="home"))));
-  $("tabs").classList.toggle("hidden",v==="edit");
-  if(v==="home")renderHome();
-  if(v==="quotes")renderQuotes();
-  if(v==="log")renderLog();
-  if(v==="settings")renderSettings();
+  if(v==="back")v=prev==="settings"?"home":prev;
+  if(v==="presets"){tab="presets";v="timer";editing=null}
+  if(v==="timer"&&cur!=="timer"&&!editing){tab=tab||"timer"}
+  if(cur!==v)prev=cur;cur=v;
+  document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));
   window.scrollTo(0,0);
+  ({home:renderHome,timer:renderTimer,sleep:renderSleep,settings:renderSettings})[v]();
 }
-document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>show(b.dataset.v));
-
-/* ---------- Helpers ---------- */
-const fmt=s=>{s=Math.max(0,Math.ceil(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+":"+String(m).padStart(2,"0"):String(m).padStart(2,"0"))+":"+String(x).padStart(2,"0")};
-const mins=s=>{const m=Math.round(s/60);return m>=60?Math.floor(m/60)+" h "+(m%60?m%60+" min":""):m+" min"};
-const total=p=>p.steps.reduce((a,s)=>a+(+s.sec||0),0);
-function pickQuote(exclude){
-  const on=S.quotes.filter(q=>q.on&&q.text.trim());
-  if(!on.length)return {text:"Add the lines you love in the Quotes tab.",src:""};
-  let q;do{q=on[Math.floor(Math.random()*on.length)]}while(on.length>1&&exclude&&q.id===exclude);
-  return q;
-}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b){if(b.dataset.go==="timer"){tab="timer";editing=null}show(b.dataset.go)}});
 
 /* ---------- Home ---------- */
-let curQ=null;
-function setQuote(){curQ=pickQuote(curQ&&curQ.id);$("qText").textContent=curQ.text;$("qSrc").textContent=curQ.src||""}
-$("qNext").onclick=setQuote;
-function greet(){const h=new Date().getHours();return h<5?"Before the day":h<12?"Good morning":h<18?"Good afternoon":"Good evening"}
+function streak(){
+  const days=new Set(S.log.filter(l=>l.sec>=60).map(l=>dayKey(new Date(l.t))));
+  let n=0,d=new Date();if(!days.has(dayKey(d)))d.setDate(d.getDate()-1);
+  while(days.has(dayKey(d))){n++;d.setDate(d.getDate()-1)}
+  return{n,days};
+}
 function renderHome(){
-  $("greet").textContent=greet();
-  const el=$("practiceList");el.innerHTML="";
-  S.practices.forEach(p=>{
-    const d=document.createElement("div");d.className="card";
-    const steps=p.steps.length>1?p.steps.length+" steps · ":"";
-    d.innerHTML=`<div><div class="t">${esc(p.name||"Untitled")}</div><div class="s">${steps}${mins(total(p))}</div><button class="edit" type="button">Edit</button></div><button class="play" aria-label="Start ${esc(p.name)}" type="button">▶</button>`;
-    d.querySelector(".play").onclick=()=>start(p.id);
-    d.querySelector(".edit").onclick=()=>edit(p.id);
-    el.appendChild(d);
-  });
+  const now=new Date(),h=now.getHours(),q=todaysQuote(),when=tod(now);
+  $("greet").textContent=h>=4&&h<12?"Good morning":h>=12&&h<17?"Good afternoon":"Good evening";
+  $("today").textContent=now.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
+  $("heroScene").innerHTML=scene(themeOf(q),dayKey(now),when);
+  $("dayQuote").textContent=q?`“${q.text}” ${q.src?"— "+q.src.replace(/ \(KJV\)/,""):""}`:"";
+  const {n,days}=streak();
+  $("streakChip").textContent=`${n} ${n===1?"day":"days"} in a row`;$("streakChip").style.visibility=n?"visible":"hidden";
+  $("streakLine").textContent=n?`${n} ${n===1?"day":"days"} in a row`:"Begin today";
+  const mon=new Date(now);mon.setHours(0,0,0,0);mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
+  let wd="",wm=0;
+  for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const k=dayKey(d);
+    wd+=`<div class="dot ${days.has(k)?"done":""} ${k===dayKey(now)?"today":""}">${"MTWTFSS"[i]}</div>`}
+  S.log.forEach(l=>{if(l.t>=mon.getTime())wm+=l.sec});
+  $("weekDots").innerHTML=wd;$("weekMin").textContent=wm?`${Math.round(wm/60)} min this week`:"";
+  const last=S.sleep[0];
+  if(last&&(Date.now()-last.t)<36*3600e3){$("sleepLine").textContent=`${hm(last.min)} · ${"☾".repeat(last.q||0)}`}else $("sleepLine").textContent="Log last night's sleep";
+  const avg=sleepAvg();$("sleepAvg").textContent=avg?`7-night average ${hm(avg)}`:"";
+  $("links").innerHTML=S.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer"><span>${esc(l.name)}</span><span>↗</span></a>`).join("")||`<p class="muted small" style="padding:12px 2px">Add links under More.</p>`;
+  weather();
 }
-$("newPractice").onclick=()=>{const p={id:uid(),name:"",prep:10,steps:[{id:uid(),name:"Sit",sec:600}],interval:0,startBell:true,stepBell:true,endBell:1,ambient:"none",note:""};edit(p.id,p)};
+$("sleepCard").onclick=()=>show("sleep");
+$("journeyCard").onclick=()=>{show("settings");setTimeout(()=>$("logList").scrollIntoView({behavior:"smooth"}),100)};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
-/* ---------- Editor ---------- */
-let draft=null,isNew=false;
-function edit(id,fresh){
-  const p=fresh||S.practices.find(x=>x.id===id);if(!p)return;
-  isNew=!!fresh;draft=JSON.parse(JSON.stringify(p));
-  $("editTitle").textContent=isNew?"New practice":"Edit practice";
-  $("eName").value=draft.name;$("ePrep").value=draft.prep;$("eInterval").value=draft.interval;
-  $("eStartBell").checked=draft.startBell;$("eStepBell").checked=draft.stepBell;$("eEndBell").value=String(draft.endBell===true?3:draft.endBell===false?0:(draft.endBell??1));
-  $("eAmbient").value=draft.ambient||"none";$("eNote").value=draft.note||"";
-  $("delP").classList.toggle("hidden",isNew);$("dupP").classList.toggle("hidden",isNew);
-  renderSteps();show("edit");
-}
-function renderSteps(){
-  const el=$("stepList");el.innerHTML="";
-  const head=document.createElement("div");head.className="note";head.textContent="Each step: name, then minutes and seconds.";el.appendChild(head);
-  
-  draft.steps.forEach((s,i)=>{
-    const d=document.createElement("div");d.className="step";
-    d.innerHTML=`<input type="text" value="${esc(s.name)}" aria-label="Step name"><input type="number" min="0" max="600" inputmode="numeric" value="${Math.floor(s.sec/60)}" aria-label="Minutes" placeholder="min"><input type="number" min="0" max="59" inputmode="numeric" value="${s.sec%60}" aria-label="Seconds" placeholder="sec"><div class="tools"><button type="button" aria-label="Move up">↑</button><button type="button" aria-label="Move down">↓</button><button type="button" aria-label="Remove">✕</button></div>`;
-    const [n,m,x]=d.querySelectorAll("input");const [up,dn,rm]=d.querySelectorAll("button");
-    n.oninput=()=>s.name=n.value;
-    const upd=()=>{s.sec=Math.max(0,(parseInt(m.value)||0)*60+Math.min(59,parseInt(x.value)||0))};m.oninput=upd;x.oninput=upd;
-    up.onclick=()=>{if(i>0){[draft.steps[i-1],draft.steps[i]]=[draft.steps[i],draft.steps[i-1]];renderSteps()}};
-    dn.onclick=()=>{if(i<draft.steps.length-1){[draft.steps[i+1],draft.steps[i]]=[draft.steps[i],draft.steps[i+1]];renderSteps()}};
-    rm.onclick=()=>{if(draft.steps.length>1){draft.steps.splice(i,1);renderSteps()}};
-    el.appendChild(d);
-  });
-}
-$("addStep").onclick=()=>{draft.steps.push({id:uid(),name:"Step "+(draft.steps.length+1),sec:300});renderSteps()};
-function readDraft(){
-  draft.name=$("eName").value.trim()||"Untitled";draft.prep=Math.max(0,parseInt($("ePrep").value)||0);
-  draft.interval=Math.max(0,parseInt($("eInterval").value)||0);
-  draft.startBell=$("eStartBell").checked;draft.stepBell=$("eStepBell").checked;draft.endBell=parseInt($("eEndBell").value);
-  draft.ambient=$("eAmbient").value;draft.note=$("eNote").value.trim();
-  draft.steps=draft.steps.filter(s=>s.sec>0);if(!draft.steps.length)draft.steps=[{id:uid(),name:"Sit",sec:600}];
-}
-$("saveP").onclick=()=>{readDraft();const i=S.practices.findIndex(x=>x.id===draft.id);if(i<0)S.practices.push(draft);else S.practices[i]=draft;save();show("home")};
-$("dupP").onclick=()=>{readDraft();const c=JSON.parse(JSON.stringify(draft));c.id=uid();c.name+=" (copy)";S.practices.push(c);save();show("home")};
-$("delP").onclick=()=>{if(confirm("Delete \""+(draft.name||"this practice")+"\"?")){S.practices=S.practices.filter(x=>x.id!==draft.id);save();show("home")}};
-$("cancelP").onclick=()=>show("home");
-
-/* ---------- Quotes ---------- */
-function renderQuotes(){
-  const el=$("quoteList");el.innerHTML="";
-  S.quotes.forEach(q=>{
-    const d=document.createElement("div");d.className="q"+(q.on?"":" off");
-    d.innerHTML=`<p>${esc(q.text)}</p><div class="s"><span>${esc(q.src)}</span><span style="display:flex;gap:12px;align-items:center"><button class="link" type="button">Delete</button><input type="checkbox" ${q.on?"checked":""} aria-label="Show this quote" style="width:20px;height:20px;accent-color:var(--accent)"></span></div>`;
-    d.querySelector("input").onchange=e=>{q.on=e.target.checked;save();d.classList.toggle("off",!q.on)};
-    d.querySelector(".link").onclick=()=>{if(confirm("Delete this quote?")){S.quotes=S.quotes.filter(x=>x.id!==q.id);save();renderQuotes()}};
-    d.querySelector("p").onclick=()=>{const t=prompt("Edit quote",q.text);if(t===null)return;const s=prompt("Source",q.src);q.text=t.trim()||q.text;if(s!==null)q.src=s.trim();save();renderQuotes()};
-    el.appendChild(d);
-  });
-}
-$("qAdd").onclick=()=>{const t=$("qNew").value.trim();if(!t)return;S.quotes.unshift({id:uid(),text:t,src:$("qNewSrc").value.trim(),on:true});save();$("qNew").value="";$("qNewSrc").value="";renderQuotes()};
-
-/* ---------- Log ---------- */
-const dayKey=t=>{const d=new Date(t);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
-function renderLog(){
-  const L=S.log;
-  const days=new Set(L.map(e=>dayKey(e.t)));
-  let streak=0;const d=new Date();if(!days.has(dayKey(d)))d.setDate(d.getDate()-1);
-  while(days.has(dayKey(d))){streak++;d.setDate(d.getDate()-1)}
-  const weekAgo=Date.now()-7*864e5;
-  $("sStreak").textContent=streak;
-  $("sWeek").textContent=Math.round(L.filter(e=>e.t>weekAgo).reduce((a,e)=>a+e.sec,0)/60);
-  $("sTotal").textContent=L.length;
-  $("logList").innerHTML=L.slice(-40).reverse().map(e=>`<li><span>${esc(e.name)}${e.full?"":" (ended early)"}</span><span class="note">${new Date(e.t).toLocaleDateString(undefined,{month:"short",day:"numeric"})} · ${mins(e.sec)}</span></li>`).join("")||'<li class="note">Sessions you finish appear here.</li>';
-  $("logOffNote").textContent=S.settings.logOn?"":"The log is turned off in Settings, so new sessions are not recorded.";
+/* ---------- Weather (optional; Mérida only; no identity) ---------- */
+const WX_ICON=c=>c===0?"☀︎":c<=2?"🌤︎":c===3?"☁︎":c<=48?"🌫︎":c<=67||c>=80&&c<=82?"🌧︎":c<=77?"❄︎":c>=95?"⛈︎":"🌦︎";
+async function weather(){
+  const chip=$("wxChip");
+  if(!S.settings.weather){chip.hidden=true;return}
+  let c=null;try{c=JSON.parse(localStorage.getItem("stillwaters.wx"))}catch(e){}
+  const paint=w=>{chip.hidden=false;chip.textContent=`${WX_ICON(w.code)} ${Math.round(w.temp)}°  ·  ${Math.round(w.lo)}°–${Math.round(w.hi)}°`};
+  if(c&&Date.now()-c.at<3*3600e3)paint(c);else chip.hidden=true;
+  if(c&&Date.now()-c.at<30*60e3)return;
+  if(!navigator.onLine)return;
+  try{
+    const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude=20.97&longitude=-89.62&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1",{credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store"});
+    const j=await r.json();const w={at:Date.now(),temp:j.current.temperature_2m,code:j.current.weather_code,hi:j.daily.temperature_2m_max[0],lo:j.daily.temperature_2m_min[0]};
+    localStorage.setItem("stillwaters.wx",JSON.stringify(w));if(S.settings.weather)paint(w);
+  }catch(e){}
 }
 
-/* ---------- Settings ---------- */
-function renderSettings(){
-  $("sSound").value=S.settings.sound;$("mineBox").classList.toggle("hidden",S.settings.sound!=="mine");$("mineName").textContent=S.settings.custom?S.settings.custom.name:"No file chosen yet";$("sVol").value=S.settings.vol;$("sDim").checked=S.settings.dim;$("sLog").checked=S.settings.logOn;
-  $("wlNote").textContent=("wakeLock" in navigator)?"Keep-screen-on: supported on this phone.":"This browser can't hold the screen on by itself. Open the app from your Home Screen icon (iOS 16.4 or newer), or set Auto-Lock to Never while you practise.";
+/* ---------- Timer & presets ---------- */
+let tab="timer",editing=null;
+const SOUNDS=[["copper","Copper bowl"],["mine","My recording"],["bowl","Deep bowl"],["bell","Bright bell"],["gong","Gong"],["wood","Wood block"]];
+const sName=k=>(SOUNDS.find(s=>s[0]===k)||SOUNDS[0])[1];
+function bowlSVG(k,small){
+  const col={copper:["#f0c07a","#a8652c"],mine:["#e7c9a0","#8f6a4a"],bowl:["#d4a15e","#7b4a1f"],bell:["#f3e1a4","#a8893a"],gong:["#d9a256","#6b3f17"],wood:["#c27a4a","#6e3a1c"]}[k]||["#f0c07a","#a8652c"];
+  const g="b"+k+(small?"s":"");
+  if(k==="wood")return `<svg viewBox="0 0 150 84"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col[0]}"/><stop offset="1" stop-color="${col[1]}"/></linearGradient></defs><rect x="30" y="30" width="90" height="34" rx="16" fill="url(#${g})"/><rect x="44" y="44" width="62" height="5" rx="2.5" fill="#3d1d0b" opacity=".6"/></svg>`;
+  if(k==="gong")return `<svg viewBox="0 0 150 84"><defs><radialGradient id="${g}" cx=".4" cy=".35"><stop offset="0" stop-color="${col[0]}"/><stop offset="1" stop-color="${col[1]}"/></radialGradient></defs><circle cx="75" cy="44" r="34" fill="url(#${g})"/><circle cx="75" cy="44" r="12" fill="${col[1]}" opacity=".5"/></svg>`;
+  if(k==="mine")return `<svg viewBox="0 0 150 84"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col[0]}"/><stop offset="1" stop-color="${col[1]}"/></linearGradient></defs><rect x="62" y="12" width="26" height="42" rx="13" fill="url(#${g})"/><path d="M50 44a25 25 0 0 0 50 0M75 69v8M62 77h26" stroke="${col[0]}" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+  const h=k==="bell"?30:26;
+  return `<svg viewBox="0 0 150 84"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col[0]}"/><stop offset=".55" stop-color="${col[1]}"/><stop offset="1" stop-color="${col[0]}" stop-opacity=".9"/></linearGradient><radialGradient id="${g}r" cx=".5" cy=".5"><stop offset="0" stop-color="#2a170a"/><stop offset="1" stop-color="${col[1]}"/></radialGradient></defs><ellipse cx="75" cy="78" rx="44" ry="4" fill="#000" opacity=".35"/><path d="M15 32 Q20 ${32+h*1.6} 75 ${32+h*1.5} Q130 ${32+h*1.6} 135 32 Z" fill="url(#${g})"/><ellipse cx="75" cy="32" rx="60" ry="9" fill="url(#${g}r)"/><ellipse cx="75" cy="32" rx="60" ry="9" fill="none" stroke="${col[0]}" stroke-width="1.6"/><path d="M28 44 Q40 60 60 64" stroke="#fff" stroke-opacity=".35" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
 }
-$("sSound").onchange=e=>{S.settings.sound=e.target.value;save();renderSettings();bell(1)};
-$("mineBtn").onclick=()=>$("mineFile").click();
-$("mineFile").onchange=e=>{const f=e.target.files[0];if(!f)return;if(f.size>3e6){alert("Please choose a file under 3 MB.");return}
-  const r=new FileReader();r.onload=()=>{S.settings.custom={name:f.name,data:r.result};mineBuf=null;save();renderSettings();bell(1)};r.readAsDataURL(f);e.target.value=""};
-$("sVol").oninput=e=>{S.settings.vol=+e.target.value;save()};
-$("sVol").onchange=()=>bell(1);
-$("sTest").onclick=()=>bell(1);
-$("sDim").onchange=e=>{S.settings.dim=e.target.checked;save()};
-$("sLog").onchange=e=>{S.settings.logOn=e.target.checked;save()};
-$("exportB").onclick=async()=>{
-  const blob=new Blob([JSON.stringify(S,null,1)],{type:"application/json"});
-  const name="still-waters-backup-"+new Date().toISOString().slice(0,10)+".json";
-  const file=new File([blob],name,{type:"application/json"});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});return}catch(e){if(e.name==="AbortError")return}}
-  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
-};
-$("importB").onclick=()=>$("importFile").click();
-$("importFile").onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
-  try{const d=JSON.parse(await f.text());if(!Array.isArray(d.practices)||!Array.isArray(d.quotes))throw 0;
-    if(confirm("Replace everything on this phone with this backup?")){S={...seed(),...d,settings:{...seed().settings,...(d.settings||{})}};save();show("home")}}
-  catch(err){alert("That file is not a Still Waters backup.")}
-  e.target.value="";
-};
+const T=()=>editing||S.quick;
+const totalSec=t=>t.stages.reduce((a,s)=>a+s.sec,0);
+function durLabel(t){return t.stages.length===1?`${t.stages[0].name} ${mmss(t.stages[0].sec)}`:`${t.stages.length} stages · ${fmt(totalSec(t))}`}
+function renderTimer(){
+  const ed=!!editing;
+  $("tTabs").hidden=ed;$("tTitle").hidden=!ed;$("tGear").style.visibility=ed?"hidden":"visible";
+  if(ed)$("tTitle").textContent="Edit "+(editing.name||"preset");
+  $("tBack").innerHTML=ed?'<svg viewBox="0 0 24 24"><path d="M15 18 9 12l6-6"/></svg>':'<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+  document.querySelectorAll("#tTabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
+  const showPresets=!ed&&tab==="presets";
+  $("timerPane").hidden=showPresets;$("presetPane").hidden=!showPresets;
+  if(showPresets)return renderPresets();
+  const t=T();
+  const car=$("carousel");
+  car.innerHTML=SOUNDS.map(([k,n])=>`<div class="bw" data-k="${k}">${bowlSVG(k)}<div class="nm">${n}</div></div>`).join("");
+  requestAnimationFrame(()=>{const el=car.querySelector(`[data-k="${t.start.sound}"]`);if(el){car.scrollLeft=el.offsetLeft-(car.clientWidth-el.clientWidth)/2;markSel()}});
+  $("sStrikes").innerHTML=[1,2,3].map(n=>`<button class="${t.start.n===n?"on":""}" data-n="${n}">${n}</button>`).join("");
+  $("vDur").textContent=durLabel(t);
+  $("vInt").textContent=t.intervals.length?`${t.intervals.length} ${t.intervals.length===1?"bell":"bells"}`:"None";$("vInt").classList.toggle("none",!t.intervals.length);
+  $("vAmb").textContent={none:"None",rain:"Soft rain",ocean:"Ocean"}[t.ambient]||"None";$("vAmb").classList.toggle("none",t.ambient==="none");
+  $("vEnd").textContent=t.end.n?`${sName(t.end.sound)}${t.end.n>1?" ×"+t.end.n:""}`:"None";$("vEnd").classList.toggle("none",!t.end.n);
+  $("volTxt").textContent=Math.round(S.settings.vol*100)+"%";
+  $("prepNote").textContent=S.settings.prep?`${S.settings.prep} seconds to settle in before the first bell.`:"";
+}
+let scrollT=null;
+function markSel(){const car=$("carousel"),mid=car.scrollLeft+car.clientWidth/2;let best=null,bd=1e9;
+  car.querySelectorAll(".bw").forEach(b=>{const d=Math.abs(b.offsetLeft+b.clientWidth/2-mid);b.classList.remove("sel");if(d<bd){bd=d;best=b}});
+  if(best){best.classList.add("sel");return best.dataset.k}}
+$("carousel").addEventListener("scroll",()=>{markSel();clearTimeout(scrollT);scrollT=setTimeout(()=>{const k=markSel();const t=T();if(k&&k!==t.start.sound){t.start.sound=k;save();preview(k)}},180)},{passive:true});
+$("carousel").addEventListener("click",e=>{const b=e.target.closest(".bw");if(!b)return;const car=$("carousel");car.scrollTo({left:b.offsetLeft-(car.clientWidth-b.clientWidth)/2,behavior:"smooth"});if(b.dataset.k===T().start.sound)preview(b.dataset.k)});
+$("sStrikes").onclick=e=>{const b=e.target.closest("button");if(!b)return;T().start.n=+b.dataset.n;save();renderTimer()};
+document.querySelectorAll("#tTabs button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;renderTimer()});
+$("tBack").onclick=()=>{if(editing){editing=null;tab="presets";renderTimer()}else show("home")};
+$("playBtn").onclick=()=>start(T());
+function renderPresets(){
+  $("presetList").innerHTML=S.presets.map(p=>`<div class="preset" data-id="${p.id}"><button class="info" data-edit="${p.id}"><div class="n">${esc(p.name)}</div><div class="d">${fmt(totalSec(p))}${p.intervals.length?` · ${p.intervals.length} interval ${p.intervals.length===1?"bell":"bells"}`:""}${p.ambient!=="none"?" · "+({rain:"soft rain",ocean:"ocean"}[p.ambient]):""}</div></button><button class="pp" data-play="${p.id}" aria-label="Start"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></button></div>`).join("")||`<p class="muted" style="text-align:center;margin-top:30px">No presets yet.</p>`;
+}
+$("presetList").onclick=e=>{const pl=e.target.closest("[data-play]"),ed=e.target.closest("[data-edit]");
+  if(pl)start(S.presets.find(p=>p.id===pl.dataset.play));
+  else if(ed){editing=S.presets.find(p=>p.id===ed.dataset.edit);renderTimer();window.scrollTo(0,0)}};
+$("newPreset").onclick=()=>{const p=mkTimer("New preset",10);S.presets.push(p);save();editing=p;renderTimer();openSheet("name")};
 
-/* ---------- Sound (generated on the phone, no audio files) ---------- */
+/* ---------- Sheets ---------- */
+function openSheet(kind){
+  const t=T(),b=$("sheetBody");b.onclick=null;let h="";
+  if(kind==="dur"){
+    h=`<h2>Duration</h2><div id="stages"></div><button class="btn ghost" id="addStage">+ Add a stage</button><button class="btn gold" data-close>Done</button><p class="note">Most sits need one stage. Add stages for a sequence, for example warm-up, asanas, rest. A soft bell marks each change.</p>`;
+  }else if(kind==="int"){
+    h=`<h2>Interval bells</h2><div id="ibells"></div><button class="btn ghost" id="addBell">+ Add bell</button><button class="btn gold" data-close>Done</button><p class="note">Interval bells use your starting bell, a little softer. Times count from the first bell.</p>`;
+  }else if(kind==="amb"){
+    h=`<h2>Ambient sound</h2>`+[["none","None"],["rain","Soft rain"],["ocean","Ocean"]].map(([k,n])=>`<button class="opt ${t.ambient===k?"on":""}" data-amb="${k}">${n}</button>`).join("");
+  }else if(kind==="end"){
+    h=`<h2>Ending bell</h2>`+[["none","None"]].concat(SOUNDS).map(([k,n])=>`<button class="opt ${(k==="none"?!t.end.n:t.end.n&&t.end.sound===k)?"on":""}" data-endk="${k}">${n}</button>`).join("")+`<div class="lbl" style="text-align:center">Strikes</div><div class="strikes" id="endN">${[1,2,3].map(n=>`<button class="${t.end.n===n?"on":""}" data-n="${n}">${n}</button>`).join("")}</div>`;
+  }else if(kind==="vol"){
+    h=`<h2>Volume</h2><input type="range" min="0.1" max="1" step="0.05" id="volR" value="${S.settings.vol}"><button class="btn" id="volTest">Test the bell</button><button class="btn gold" data-close>Done</button>`;
+  }else if(kind==="more"||kind==="name"){
+    h=`<h2>${editing?"Preset":"Timer"}</h2><div class="field"><label>Name</label><input id="pName" value="${esc(editing?editing.name:"")}" placeholder="Morning Sitting"></div>`+
+      (editing?`<button class="btn gold" data-close>Save</button><button class="btn" id="dupP">Duplicate</button><button class="btn warn" id="delP">Delete preset</button>`:`<button class="btn gold" id="saveAsP">Save as a preset</button>`);
+  }
+  b.innerHTML=h;
+  if(kind==="dur")drawStages();if(kind==="int")drawBells();
+  $("sheet").classList.add("on");$("sheetBg").classList.add("on");$("sheet").dataset.kind=kind;
+}
+function closeSheet(){
+  const k=$("sheet").dataset.kind;
+  if((k==="more"||k==="name")&&editing&&$("pName")){editing.name=$("pName").value.trim()||"Untitled";save()}
+  $("sheet").classList.remove("on");$("sheetBg").classList.remove("on");renderTimer();
+}
+$("sheetBg").onclick=closeSheet;
+$("rDur").onclick=()=>openSheet("dur");$("rInt").onclick=()=>openSheet("int");$("rAmb").onclick=()=>openSheet("amb");$("rEnd").onclick=()=>openSheet("end");
+$("volBtn").onclick=()=>openSheet("vol");$("moreBtn").onclick=()=>openSheet("more");
+function drawStages(){
+  const t=T();
+  $("stages").innerHTML=`<div class="stage small muted"><span>Name</span><span style="text-align:center">min</span><span style="text-align:center">sec</span><span></span></div>`+
+    t.stages.map((s,i)=>`<div class="stage" data-i="${i}"><input class="nm" value="${esc(s.name)}" data-f="name"><input type="number" inputmode="numeric" min="0" value="${Math.floor(s.sec/60)}" data-f="m"><input type="number" inputmode="numeric" min="0" max="59" value="${s.sec%60}" data-f="s"><button class="ib" data-rm="${i}" style="width:34px;color:var(--faint)">✕</button></div>`).join("");
+}
+function drawBells(){
+  const t=T();t.intervals.sort((a,b)=>a.at-b.at);
+  $("ibells").innerHTML=t.intervals.map((x,i)=>`<div class="ibell"><span class="mini">${bowlSVG(t.start.sound,1)}</span><div><div>Bell ${i+1}</div><div class="small muted">${sName(t.start.sound)} · <button data-bn="${i}" style="color:var(--gold)">${x.n} ${x.n===1?"strike":"strikes"}</button></div></div><span class="t">${mmss(x.at)}</span><button class="x" data-brm="${i}">✕</button></div>`).join("")||`<p class="muted" style="text-align:center">No interval bells.</p>`;
+}
+$("sheetBody").addEventListener("input",e=>{
+  const t=T(),row=e.target.closest(".stage");
+  if(row){const s=t.stages[+row.dataset.i],f=e.target.dataset.f;
+    if(f==="name")s.name=e.target.value;else{const m=+row.querySelector('[data-f="m"]').value||0,x=Math.min(59,+row.querySelector('[data-f="s"]').value||0);s.sec=Math.max(5,m*60+x)}save()}
+  if(e.target.id==="volR"){S.settings.vol=+e.target.value;save();if(master)master.gain.value=1}
+});
+$("sheetBody").addEventListener("click",e=>{
+  const t=T(),x=e.target;
+  if(x.closest("[data-close]"))return closeSheet();
+  const rm=x.closest("[data-rm]");if(rm){if(t.stages.length>1){t.stages.splice(+rm.dataset.rm,1);save();drawStages()}return}
+  if(x.id==="addStage"){t.stages.push({name:"Stage "+(t.stages.length+1),sec:300});save();drawStages();return}
+  if(x.id==="addBell"){const tot=totalSec(t),last=t.intervals.length?t.intervals[t.intervals.length-1].at:0;
+    const at=Math.min(tot-30,last+Math.max(60,Math.round(tot/4/60)*60));
+    const v=prompt("Ring at (minutes from the start)",String(Math.max(1,Math.round(at/60))));if(v===null)return;
+    const parts=v.split(":"),sec=parts.length>1?(+parts[0]*60+ +parts[1]):Math.round(parseFloat(v)*60);
+    if(!(sec>0)||sec>=tot){alert("Pick a time inside the timer's "+fmt(tot)+".");return}
+    t.intervals.push({at:sec,n:1});save();drawBells();return}
+  const bn=x.closest("[data-bn]");if(bn){const iv=t.intervals[+bn.dataset.bn];iv.n=iv.n%3+1;save();drawBells();return}
+  const brm=x.closest("[data-brm]");if(brm){t.intervals.splice(+brm.dataset.brm,1);save();drawBells();return}
+  const am=x.closest("[data-amb]");if(am){t.ambient=am.dataset.amb;save();closeSheet();return}
+  const ek=x.closest("[data-endk]");if(ek){if(ek.dataset.endk==="none")t.end.n=0;else{t.end.sound=ek.dataset.endk;if(!t.end.n)t.end.n=1;preview(t.end.sound)}save();openSheet("end");return}
+  const en=x.closest("#endN button");if(en){t.end.n=+en.dataset.n;save();openSheet("end");return}
+  if(x.id==="volTest"){preview(T().start.sound);return}
+  if(x.id==="saveAsP"){const p=JSON.parse(JSON.stringify(S.quick));p.id=uid();p.name=$("pName").value.trim()||"My preset";S.presets.push(p);save();closeSheet();tab="presets";renderTimer();return}
+  if(x.id==="dupP"){const p=JSON.parse(JSON.stringify(editing));p.id=uid();p.name=(($("pName").value.trim())||editing.name)+" (copy)";S.presets.push(p);save();editing=p;openSheet("name");return}
+  if(x.id==="delP"){if(confirm(`Delete “${editing.name}”?`)){S.presets=S.presets.filter(p=>p!==editing);editing=null;tab="presets";save();$("sheet").classList.remove("on");$("sheetBg").classList.remove("on");renderTimer()}return}
+});
+
+/* ---------- Sound (made on the phone, no audio files) ---------- */
 let AC=null,master=null,amb=null;
 function audio(){
-  if(!AC){
-    try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
-    AC=new (window.AudioContext||window.webkitAudioContext)();
-    master=AC.createGain();master.connect(AC.destination);
-  }
-  if(AC.state==="suspended")AC.resume();
-  return AC;
+  if(!AC){try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
+    AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.connect(AC.destination)}
+  if(AC.state==="suspended")AC.resume();return AC;
 }
+const CFG={
+  copper:{f:285,p:[[1,1],[2.71,.55],[5.08,.28],[8.3,.12],[12.1,.05]],d:13,beat:1.0035,att:.02},
+  bowl:{f:196,p:[[1,1],[2.76,.45],[5.4,.22],[8.93,.1]],d:9,beat:1.004},
+  bell:{f:523,p:[[1,1],[2,.5],[3,.25],[4.2,.18],[5.4,.1]],d:5,beat:1.002},
+  gong:{f:98,p:[[1,1],[1.48,.6],[2.1,.5],[2.9,.3],[4.1,.2],[5.6,.12]],d:11,beat:1.006},
+  wood:{f:880,p:[[1,1],[2.4,.3]],d:.18,beat:1,att:.002}
+};
 function strike(t,type,vol){
-  const cfg={
-    copper:{f:285,p:[[1,1],[2.71,.55],[5.08,.28],[8.3,.12],[12.1,.05]],d:13,beat:1.0035,att:.02},
-    bowl:{f:196,p:[[1,1],[2.76,.45],[5.4,.22],[8.93,.1]],d:9,beat:1.004},
-    bell:{f:523,p:[[1,1],[2,.5],[3,.25],[4.2,.18],[5.4,.1]],d:5,beat:1.002},
-    gong:{f:98,p:[[1,1],[1.48,.6],[2.1,.5],[2.9,.3],[4.1,.2],[5.6,.12]],d:11,beat:1.006},
-    wood:{f:880,p:[[1,1],[2.4,.3]],d:.18,beat:1}
-  }[type]||null;
-  if(!cfg)return;
-  const out=AC.createGain();out.gain.value=vol*0.28;out.connect(master);
-  cfg.p.forEach(([r,a],i)=>{
-    [1,cfg.beat].forEach((b,j)=>{
-      const o=AC.createOscillator(),g=AC.createGain();
-      o.type="sine";o.frequency.value=cfg.f*r*b;
-      const dec=cfg.d/(1+i*.6);
-      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a*(j?.5:1),t+(cfg.att||(type==="wood"?.002:.012)));
-      g.gain.exponentialRampToValueAtTime(.0001,t+dec);
-      o.connect(g);g.connect(out);o.start(t);o.stop(t+dec+.05);
-    });
-  });
+  const c=CFG[type];if(!c)return;const out=AC.createGain();out.gain.value=vol*.28;out.connect(master);
+  c.p.forEach(([r,a],i)=>[1,c.beat].forEach((b,j)=>{const o=AC.createOscillator(),g=AC.createGain();o.type="sine";o.frequency.value=c.f*r*b;const dec=c.d/(1+i*.6);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a*(j?.5:1),t+(c.att||.012));g.gain.exponentialRampToValueAtTime(.0001,t+dec);o.connect(g);g.connect(out);o.start(t);o.stop(t+dec+.05)}));
 }
 let mineBuf=null;
-async function loadMine(){
-  if(mineBuf||!S.settings.custom)return mineBuf;
-  const b64=S.settings.custom.data.split(",")[1],bin=atob(b64),arr=new Uint8Array(bin.length);
-  for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
-  mineBuf=await new Promise((ok,no)=>AC.decodeAudioData(arr.buffer,ok,no));return mineBuf;
+async function loadMine(){if(mineBuf||!S.settings.custom)return mineBuf;const bin=atob(S.settings.custom.split(",")[1]),arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);mineBuf=await new Promise((ok,no)=>AC.decodeAudioData(arr.buffer,ok,no));return mineBuf}
+function bell(sound,n,soft){
+  if(!n)return;audio();const vol=S.settings.vol*(soft?.55:1),t=AC.currentTime+.05;
+  if(sound==="mine"&&S.settings.custom){loadMine().then(buf=>{const gap=Math.max(2,Math.min(buf.duration*.6,5)),t0=AC.currentTime+.05;for(let i=0;i<n;i++){const s=AC.createBufferSource(),g=AC.createGain();s.buffer=buf;g.gain.value=vol;s.connect(g);g.connect(master);s.start(t0+i*gap)}}).catch(()=>{for(let i=0;i<n;i++)strike(t+i*3.8,"copper",vol)});return}
+  const type=sound==="mine"?"copper":sound,gap=type==="wood"?.6:type==="copper"?3.8:3.2;for(let i=0;i<n;i++)strike(t+i*gap,type,vol);
 }
-function bell(n,soft){
-  audio();const t=AC.currentTime+.05;const snd=S.settings.sound,vol=S.settings.vol*(soft?.5:1);
-  if(snd==="mine"&&S.settings.custom){
-    loadMine().then(buf=>{const gap=Math.max(2,Math.min(buf.duration*.6,5)),t0=AC.currentTime+.05;
-      for(let i=0;i<n;i++){const s=AC.createBufferSource(),g=AC.createGain();s.buffer=buf;g.gain.value=vol;s.connect(g);g.connect(master);s.start(t0+i*gap)}
-    }).catch(()=>{for(let i=0;i<n;i++)strike(t+i*3.5,"copper",vol)});return;
-  }
-  const type=snd==="mine"?"copper":snd,gap=type==="wood"?.6:(type==="copper"?3.8:3.2);
-  for(let i=0;i<n;i++)strike(t+i*gap,type,vol);
-}
+let lastPrev=0;function preview(k){if(Date.now()-lastPrev<600)return;lastPrev=Date.now();bell(k,1,true)}
 function startAmbient(kind){
-  stopAmbient();if(!kind||kind==="none")return;
-  audio();const len=AC.sampleRate*4,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
-  let last=0;for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+.02*w)/1.02;d[i]=last*3.5}
-  const src=AC.createBufferSource();src.buffer=buf;src.loop=true;
-  const lp=AC.createBiquadFilter();lp.type="lowpass";lp.frequency.value=kind==="ocean"?700:1100;
-  const g=AC.createGain();g.gain.value=0;g.gain.linearRampToValueAtTime(.22,AC.currentTime+3);
-  src.connect(lp);lp.connect(g);g.connect(master);
-  let lfo=null;
-  if(kind==="ocean"){lfo=AC.createOscillator();const lg=AC.createGain();lfo.frequency.value=.09;lg.gain.value=.14;lfo.connect(lg);lg.connect(g.gain);lfo.start()}
+  stopAmbient();if(!kind||kind==="none")return;audio();
+  const len=AC.sampleRate*4,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);let last=0;
+  for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+.02*w)/1.02;d[i]=last*3.5}
+  const src=AC.createBufferSource();src.buffer=buf;src.loop=true;const lp=AC.createBiquadFilter();lp.type="lowpass";lp.frequency.value=kind==="ocean"?700:1300;
+  const g=AC.createGain();g.gain.value=0;g.gain.linearRampToValueAtTime(.2*S.settings.vol,AC.currentTime+4);src.connect(lp);lp.connect(g);g.connect(master);
+  let lfo=null;if(kind==="ocean"){lfo=AC.createOscillator();const lg=AC.createGain();lfo.frequency.value=.09;lg.gain.value=.12;lfo.connect(lg);lg.connect(g.gain);lfo.start()}
   src.start();amb={src,g,lfo};
 }
-function stopAmbient(){if(!amb)return;const a=amb;amb=null;try{a.g.gain.cancelScheduledValues(AC.currentTime);a.g.gain.setValueAtTime(a.g.gain.value,AC.currentTime);a.g.gain.linearRampToValueAtTime(0,AC.currentTime+1.5);setTimeout(()=>{a.src.stop();a.lfo&&a.lfo.stop()},1700)}catch(e){}}
+function stopAmbient(){if(!amb)return;const a=amb;amb=null;try{a.g.gain.cancelScheduledValues(AC.currentTime);a.g.gain.setValueAtTime(a.g.gain.value,AC.currentTime);a.g.gain.linearRampToValueAtTime(0,AC.currentTime+2);setTimeout(()=>{a.src.stop();a.lfo&&a.lfo.stop()},2200)}catch(e){}}
 
 /* ---------- Keep the screen on ---------- */
 let wake=null;
@@ -484,86 +658,118 @@ async function holdScreen(){try{if("wakeLock" in navigator){wake=await navigator
 function releaseScreen(){try{wake&&wake.release()}catch(e){}wake=null}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&R.on){holdScreen();tick()}});
 
-/* ---------- Runner ---------- */
-const R={on:false};
-const CIRC=578.05;
-function start(id){
-  const p=S.practices.find(x=>x.id===id);if(!p)return;
-  audio();
-  const phases=[];
-  if(p.prep>0)phases.push({name:"Settle in",sec:p.prep,prep:true});
-  p.steps.forEach(s=>phases.push({name:s.name,sec:s.sec}));
-  Object.assign(R,{on:true,p,phases,i:0,end:performance.now()+phases[0].sec*1000,paused:false,left:0,lastInterval:0,done:0,startedAt:Date.now()});
-  $("rName").textContent=p.name;
-  $("runner").classList.toggle("dim",!!S.settings.dim);
-  $("runner").classList.remove("faded","hidden");
-  $("rPause").textContent="Pause";
-  holdScreen();
-  if(!phases[0].prep)beginStep();
-  else{$("rStep").textContent=p.note||"Settle in";}
-  clearInterval(R.iv);R.iv=setInterval(tick,250);tick();
-  setTimeout(()=>{if(R.on&&!R.paused)$("runner").classList.add("faded")},4000);
+/* ---------- Practising ---------- */
+const R={on:false};const CIRC=578.05;let tickI=null,fadeT=null;
+function start(t){
+  if(!t||!totalSec(t))return;audio();
+  const phases=[];if(S.settings.prep>0)phases.push({name:"Settle in",sec:S.settings.prep,prep:true});
+  t.stages.forEach(s=>phases.push({name:s.name,sec:s.sec}));
+  Object.assign(R,{on:true,t,phases,i:0,end:performance.now()+phases[0].sec*1000,paused:false,left:0,fired:new Set(),elapsedBefore:0,began:false,startedAt:Date.now()});
+  $("runImg").innerHTML=scene(themeOf(todaysQuote()),dayKey(),tod());
+  $("runner").classList.toggle("dim",!!S.settings.dim);$("runner").classList.add("on");$("runner").classList.remove("faded");
+  $("rPause").textContent="Pause";holdScreen();beginPhase();clearInterval(tickI);tickI=setInterval(tick,250);tick();fadeLater();
 }
-function beginStep(){
-  const ph=R.phases[R.i];R.lastInterval=0;
-  const firstReal=R.phases.findIndex(x=>!x.prep);
-  if(R.i===firstReal){if(R.p.startBell)bell(1);startAmbient(R.p.ambient)}
-  else if(R.p.stepBell)bell(1);
-}
-function advance(now){
-  // close out finished phase; handles several at once if the phone slept
-  while(R.on&&now>=R.end){
-    if(!R.phases[R.i].prep)R.done+=R.phases[R.i].sec;
-    R.i++;
-    if(R.i>=R.phases.length){finish(true);return}
-    R.end+=R.phases[R.i].sec*1000;
-    beginStep();
-  }
-}
+function beginPhase(){const ph=R.phases[R.i];$("rStage").textContent=ph.prep?"Settle in":(R.phases.filter(p=>!p.prep).length>1?ph.name:"");
+  if(!ph.prep){if(!R.began){R.began=true;bell(R.t.start.sound,R.t.start.n);startAmbient(R.t.ambient)}else bell(R.t.start.sound,1,true)}
+  const nx=R.phases[R.i+1];$("rNext").textContent=nx?`Next: ${nx.name} · ${fmt(nx.sec)}`:"";}
+function medElapsed(now){const ph=R.phases[R.i];const inPh=ph.sec-(R.paused?R.left:Math.max(0,(R.end-now)/1000));return ph.prep?0:R.elapsedBefore+inPh}
 function tick(){
-  if(!R.on||R.paused)return;
-  const now=performance.now();
-  advance(now);if(!R.on)return;
-  const ph=R.phases[R.i],left=(R.end-now)/1000;
-  // interval bells inside a step
-  if(!ph.prep&&R.p.interval>0){
-    const el=ph.sec-left,k=Math.floor(el/(R.p.interval*60));
-    if(k>R.lastInterval&&left>3){R.lastInterval=k;bell(1,true)}
-  }
-  $("rTime").textContent=fmt(left);
-  if(!ph.prep||!R.p.note)$("rStep").textContent=ph.name;
-  const nx=R.phases[R.i+1];$("rNext").textContent=nx?"Next: "+nx.name+" · "+mins(nx.sec):"";
-  const real=R.phases.filter(x=>!x.prep);
-  const after=R.phases.slice(R.i+1).reduce((a,x)=>a+x.sec,0);
-  $("rTotal").textContent=ph.prep?"Practice: "+mins(after):real.length>1?fmt(left+after)+" left in total":"";
-  $("rBar").style.strokeDashoffset=String(CIRC*(1-Math.max(0,Math.min(1,left/ph.sec))));
-}
-function pause(){
-  if(!R.on)return;
-  if(!R.paused){R.paused=true;R.left=R.end-performance.now();$("rPause").textContent="Resume";$("runner").classList.remove("faded");if(amb)amb.g.gain.setTargetAtTime(0,AC.currentTime,.4)}
-  else{R.paused=false;R.end=performance.now()+R.left;$("rPause").textContent="Pause";if(amb)amb.g.gain.setTargetAtTime(.22,AC.currentTime,.8);tick()}
+  if(!R.on)return;const now=performance.now();
+  while(!R.paused&&now>=R.end){const ph=R.phases[R.i];if(!ph.prep)R.elapsedBefore+=ph.sec;R.i++;if(R.i>=R.phases.length)return finish(true);R.end+=R.phases[R.i].sec*1000;beginPhase()}
+  const ph=R.phases[R.i],left=R.paused?R.left:Math.max(0,(R.end-now)/1000);
+  $("rTime").textContent=fmt(Math.ceil(left));$("rRing").style.strokeDashoffset=String(CIRC*(1-left/ph.sec));
+  const el=medElapsed(now);R.t.intervals.forEach((x,i)=>{if(!R.fired.has(i)&&el>=x.at){R.fired.add(i);if(el-x.at<20)bell(R.t.start.sound,x.n,true)}});
 }
 function finish(full){
-  if(!R.on)return;
-  const ph=R.phases[R.i];
-  if(!full&&ph&&!ph.prep){const left=R.paused?R.left/1000:(R.end-performance.now())/1000;R.done+=Math.max(0,ph.sec-left)}
-  R.on=false;clearInterval(R.iv);stopAmbient();releaseScreen();
-  const eb=R.p.endBell===true?3:(+R.p.endBell||0);if(full&&eb)bell(eb);
-  if(S.settings.logOn&&R.done>=30){S.log.push({t:R.startedAt,pid:R.p.id,name:R.p.name,sec:Math.round(R.done),full});if(S.log.length>2000)S.log=S.log.slice(-2000);save()}
-  $("runner").classList.add("hidden");
-  if(full){const q=pickQuote();$("dText").textContent=q.text;$("dSrc").textContent=q.src||"";$("doneSub").textContent=R.p.name+" · "+mins(R.done);$("done").classList.remove("hidden")}
-  else show(view==="edit"?"home":view);
+  clearInterval(tickI);const t=R.t;R.on=false;stopAmbient();releaseScreen();
+  const sec=Math.round(full?totalSec(t):medElapsed(performance.now()));
+  if(full)bell(t.end.sound,t.end.n);
+  if(sec>=30){S.log.unshift({t:Date.now(),name:t.name||"Timer",sec,full});S.log=S.log.slice(0,3000);save()}
+  $("runner").classList.remove("on");
+  const {n}=streak();
+  $("doneH").textContent=full?"Well done":"Rest well";
+  $("doneP").textContent=sec>=60?`${fmt(sec)} of stillness${n?` · ${n} ${n===1?"day":"days"} in a row`:""}`:"";
+  $("done").classList.add("on");
 }
-$("rPause").onclick=e=>{e.stopPropagation();pause()};
-$("rStop").onclick=e=>{e.stopPropagation();if(confirm("End this session now?"))finish(false)};
+$("doneBtn").onclick=()=>{$("done").classList.remove("on");show(cur)};
+$("rPause").onclick=e=>{e.stopPropagation();if(!R.paused){R.left=Math.max(0,(R.end-performance.now())/1000);R.paused=true;$("rPause").textContent="Resume";if(AC)AC.suspend()}else{if(AC)AC.resume();R.end=performance.now()+R.left*1000;R.paused=false;$("rPause").textContent="Pause"}tick()};
+$("rEnd2").onclick=e=>{e.stopPropagation();if(confirm("End this practice now?"))finish(false)};
 $("rDim").onclick=e=>{e.stopPropagation();$("runner").classList.toggle("dim")};
-$("runner").onclick=()=>$("runner").classList.toggle("faded");
-$("doneOk").onclick=()=>{$("done").classList.add("hidden");show("home")};
+function fadeLater(){clearTimeout(fadeT);fadeT=setTimeout(()=>{if(R.on&&!R.paused)$("runner").classList.add("faded")},6000)}
+$("runner").onclick=()=>{$("runner").classList.toggle("faded");if(!$("runner").classList.contains("faded"))fadeLater()};
 
-/* ---------- Boot ---------- */
-setQuote();show("home");
-if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(()=>{})}
-})();
+/* ---------- Sleep ---------- */
+const hm=m=>`${Math.floor(m/60)}h ${pad(Math.round(m%60))}m`;
+function sleepAvg(){const w=S.sleep.slice(0,7);return w.length?w.reduce((a,s)=>a+s.min,0)/w.length:0}
+let slQ=3;
+function renderSleep(){
+  const avg=sleepAvg();$("slAvg").textContent=avg?hm(avg):"–";
+  const w=S.sleep.slice(0,7);$("slSub").textContent=w.length?`${w.length} ${w.length===1?"night":"nights"} logged · rested ${(w.reduce((a,s)=>a+(s.q||0),0)/w.length).toFixed(1)} of 5`:"Log a night to begin";
+  const today=S.sleep[0]&&S.sleep[0].day===dayKey();
+  if(today){$("slBed").value=S.sleep[0].bed;$("slWake").value=S.sleep[0].wake;slQ=S.sleep[0].q;$("slNote").value=S.sleep[0].note||""}
+  else if(S.sleep[0]){$("slBed").value=S.sleep[0].bed;$("slWake").value=S.sleep[0].wake}
+  $("slSave").textContent=today?"Update this morning's entry":"Save";
+  $("slQual").innerHTML=[1,2,3,4,5].map(n=>`<button class="${n<=slQ?"on":""}" data-q="${n}">☾</button>`).join("");
+  $("slList").innerHTML=S.sleep.slice(0,14).map(s=>`<div class="night"><span style="width:84px">${new Date(s.t).toLocaleDateString(undefined,{weekday:"short",day:"numeric"})}</span><span class="bar2"><i style="width:${Math.min(100,s.min/600*100)}%"></i></span><span class="h">${hm(s.min)}</span></div>`).join("")||`<p class="muted small" style="padding:10px 0">Nothing logged yet.</p>`;
+}
+$("slQual").onclick=e=>{const b=e.target.closest("[data-q]");if(b){slQ=+b.dataset.q;renderSleep()}};
+$("slSave").onclick=()=>{
+  const bed=$("slBed").value,wk=$("slWake").value;if(!bed||!wk)return;
+  const [bh,bm]=bed.split(":").map(Number),[wh,wm]=wk.split(":").map(Number);let min=(wh*60+wm)-(bh*60+bm);if(min<=0)min+=1440;
+  const e={t:Date.now(),day:dayKey(),bed,wake:wk,min,q:slQ,note:$("slNote").value.trim()};
+  if(S.sleep[0]&&S.sleep[0].day===e.day)S.sleep[0]=e;else S.sleep.unshift(e);S.sleep=S.sleep.slice(0,1000);save();
+  $("slNote").value="";renderSleep();
+};
+
+/* ---------- Settings ---------- */
+function renderSettings(){
+  $("stPrep").value=String(S.settings.prep);$("stDim").checked=!!S.settings.dim;$("stWx").checked=!!S.settings.weather;$("stSplash").checked=!!S.settings.splash;
+  $("stMineNote").textContent=S.settings.custom?"A recording is loaded. Choose “My recording” as the starting bell to use it.":"Load a short recording of your own bowl (under 3 MB). It stays on this phone.";
+  $("linkEdit").innerHTML=S.links.map((l,i)=>`<div class="field" style="margin-top:${i?14:0}px" data-li="${i}"><input value="${esc(l.name)}" data-lf="name" placeholder="Name"><input value="${esc(l.url)}" data-lf="url" placeholder="https://" style="margin-top:6px"><button class="small" data-lrm="${i}" style="color:#e89b8b;margin-top:6px">Remove</button></div>`).join("")+`<button class="btn ghost" id="addLink">+ Add a link</button>`;
+  $("logList").innerHTML=S.log.slice(0,20).map(l=>`<div class="night"><span style="flex:1">${esc(l.name)}</span><span class="muted">${new Date(l.t).toLocaleDateString(undefined,{month:"short",day:"numeric"})}</span><span class="h" style="width:64px">${fmt(l.sec)}</span></div>`).join("")||`<p class="muted small" style="padding:10px 0">Your sessions will show here.</p>`;
+}
+$("stPrep").onchange=e=>{S.settings.prep=+e.target.value;save()};
+$("stDim").onchange=e=>{S.settings.dim=e.target.checked;save()};
+$("stWx").onchange=e=>{S.settings.weather=e.target.checked;if(!e.target.checked)localStorage.removeItem("stillwaters.wx");save()};
+$("stSplash").onchange=e=>{S.settings.splash=e.target.checked;save()};
+$("stMine").onchange=e=>{const f=e.target.files[0];if(!f)return;if(f.size>3e6){alert("That file is over 3 MB. Please trim it to a few seconds.");return}
+  const r=new FileReader();r.onload=()=>{S.settings.custom=r.result;mineBuf=null;save();renderSettings();audio();bell("mine",1)};r.readAsDataURL(f)};
+$("linkEdit").addEventListener("input",e=>{const f=e.target.closest("[data-li]");if(!f)return;S.links[+f.dataset.li][e.target.dataset.lf]=e.target.value.trim();save()});
+$("linkEdit").addEventListener("click",e=>{const r=e.target.closest("[data-lrm]");if(r){S.links.splice(+r.dataset.lrm,1);save();renderSettings()}if(e.target.id==="addLink"){S.links.push({id:uid(),name:"",url:"https://"});save();renderSettings()}});
+$("quoteEditBtn").onclick=()=>{
+  const b=$("sheetBody");
+  b.innerHTML=`<h2>Opening quotes</h2><p class="note" style="text-align:center;margin-top:-6px">One a day, shown for a few seconds when you open the app.</p><div id="qList"></div><div class="field" style="margin-top:16px"><label>Add a quote</label><textarea id="qT" rows="3" placeholder="The words"></textarea><input id="qS" placeholder="Where it's from" style="margin-top:6px"><select id="qSc" style="margin-top:6px"><option value="lake">Picture: still lake</option><option value="mountains">Picture: mountains</option><option value="field">Picture: field and tree</option><option value="sea">Picture: open sea</option><option value="path">Picture: path</option><option value="night">Picture: night sky</option></select></div><button class="btn gold" id="qAdd">Add</button><button class="btn" data-close>Done</button>`;
+  const draw=()=>$("qList").innerHTML=S.quotes.map((q,i)=>`<div class="ibell" style="align-items:flex-start"><div style="flex:1;opacity:${q.on?1:.4}"><div style="font-family:var(--serif)">${esc(q.text)}</div><div class="small muted">${esc(q.src)}</div></div><button class="x" data-qon="${i}">${q.on?"●":"○"}</button><button class="x" data-qrm="${i}">✕</button></div>`).join("");
+  draw();$("sheet").dataset.kind="quotes";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
+  b.onclick=e=>{const on=e.target.closest("[data-qon]"),rm=e.target.closest("[data-qrm]");
+    if(on){const q=S.quotes[+on.dataset.qon];q.on=!q.on;save();draw()}
+    if(rm&&confirm("Remove this quote?")){S.quotes.splice(+rm.dataset.qrm,1);save();draw()}
+    if(e.target.id==="qAdd"){const t=$("qT").value.trim();if(!t)return;S.quotes.push({id:uid(),text:t,src:$("qS").value.trim(),scene:$("qSc").value,on:true});save();$("qT").value="";$("qS").value="";draw()}};
+};
+$("exportBtn").onclick=async()=>{
+  const blob=new Blob([JSON.stringify(S)],{type:"application/json"}),name=`still-waters-backup-${dayKey()}.json`;
+  const file=new File([blob],name,{type:"application/json"});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:"Still Waters backup"});return}catch(e){if(e.name==="AbortError")return}}
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+};
+$("importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!Array.isArray(d.presets))throw 0;if(confirm("Replace everything in this app with this backup?")){S={...seed(),...d,settings:{...seed().settings,...(d.settings||{})}};save();show("home")}}
+  catch(err){alert("That file is not a Still Waters backup.")}e.target.value=""};
+// closing the sheet from other sheets (quotes)
+document.addEventListener("click",e=>{if(e.target.closest("#sheet [data-close]")&&$("sheet").dataset.kind==="quotes"){$("sheet").classList.remove("on");$("sheetBg").classList.remove("on")}});
+
+/* ---------- Opening quote ---------- */
+function splash(){
+  const q=todaysQuote();
+  if(!S.settings.splash||!q){$("splash").classList.add("gone");return}
+  $("splashImg").innerHTML=scene(themeOf(q),dayKey(),tod());
+  $("sqText").textContent=q.text;$("sqSrc").textContent=q.src;
+  setTimeout(()=>$("splash").classList.add("show"),250);
+  const go=()=>{$("splash").classList.add("gone");setTimeout(()=>$("splash").style.display="none",1500)};
+  const tm=setTimeout(go,6200);$("splash").onclick=()=>{clearTimeout(tm);go()};
+}
+show("home");splash();
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
 </html>
