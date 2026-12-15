@@ -46,18 +46,18 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
 #splash.gone{opacity:0;pointer-events:none}
 
 /* Home */
-.hero{position:relative;height:min(62vh,520px);overflow:hidden}
+.hero{position:relative;height:calc(var(--top) + min(36vh,300px));overflow:hidden}
 .hero .scene{position:absolute;inset:-4%;animation:breathe 28s ease-in-out infinite alternate}
 .hero .scene svg{width:100%;height:100%;display:block}
 @keyframes breathe{from{transform:scale(1)}to{transform:scale(1.05)}}
 .hero::after{content:"";position:absolute;inset:auto 0 0 0;height:55%;background:linear-gradient(180deg,rgba(12,18,34,0),var(--bg))}
 .hero .top{position:absolute;z-index:2;left:0;right:0;top:calc(var(--top) + 14px);display:flex;justify-content:space-between;align-items:center;padding:0 20px}
 .chip{background:rgba(10,14,28,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:999px;padding:7px 13px;font-size:14px;color:var(--ink);display:inline-flex;gap:8px;align-items:center}
-.hero .greet{position:absolute;z-index:2;left:0;right:0;bottom:26px;text-align:center}
-.greet h1{font-size:clamp(34px,10vw,46px);text-shadow:0 2px 20px rgba(0,0,0,.35)}
+.hero .greet{position:absolute;z-index:2;left:0;right:0;bottom:14px;text-align:center}
+.greet h1{font-size:clamp(32px,9vw,42px);text-shadow:0 2px 20px rgba(0,0,0,.35)}
 .greet .date{margin-top:6px;color:var(--soft);font-size:14px;letter-spacing:.06em}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}
-.tile{background:var(--card);border-radius:18px;padding:16px 4px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;color:var(--soft)}
+.tile{background:var(--card);border-radius:18px;padding:13px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;color:var(--soft)}
 .tile svg{width:26px;height:26px;stroke:var(--ink);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .tile:active{background:var(--card2)}
 .card{background:var(--card);border-radius:20px;padding:18px;margin-top:14px}
@@ -72,7 +72,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
 .links a{display:flex;justify-content:space-between;align-items:center;text-decoration:none;color:var(--ink);padding:14px 2px;border-bottom:1px solid var(--line)}
 .links a:last-child{border-bottom:0}
 .links a span:last-child{color:var(--faint)}
-.wx{margin-top:16px;border-radius:22px;padding:16px 18px 14px;position:relative;overflow:hidden;color:#fff}
+.wx{margin-top:12px;border-radius:22px;padding:16px 18px 14px;position:relative;overflow:hidden;color:#fff}
 .wx .loc{font-size:15px;font-weight:600;letter-spacing:.01em}
 .wx .now{display:flex;justify-content:space-between;align-items:flex-start}
 .wx .tmp{font-size:54px;font-weight:200;line-height:1.05;letter-spacing:-.02em}
@@ -522,7 +522,7 @@ async function weather(){
     const hrs=w.hours.slice(idx,idx+6);if(!hrs.length){card.hidden=true;return}
     const cur=hrs[0],live=Date.now()-w.at<90*60e3,temp=live?w.temp:cur.temp,code=live?w.code:cur.code,day=live?w.day:cur.day;
     card.style.background=wxBg(code,day);
-    card.innerHTML=`<div class="now"><div><div class="loc">Mérida</div><div class="tmp">${Math.round(temp)}°</div></div><div style="text-align:right"><div class="big">${wxIcon(code,day)}</div><div class="cond">${WX_TXT(code)}</div><div class="hl">H:${Math.round(w.hi)}°  L:${Math.round(w.lo)}°</div></div></div>
+    card.innerHTML=`<div class="now"><div><div class="loc">Mérida</div><div class="tmp">${Math.round(temp)}°C</div></div><div style="text-align:right"><div class="big">${wxIcon(code,day)}</div><div class="cond">${WX_TXT(code)}</div><div class="hl">H:${Math.round(w.hi)}°  L:${Math.round(w.lo)}°</div></div></div>
     <div class="hrs">${hrs.map((h,i)=>`<div class="h"><span>${i?new Date(h.t).toLocaleTimeString(undefined,{hour:"numeric"}).replace(":00",""):"Now"}</span>${wxIcon(h.code,h.day)}<b>${Math.round(h.temp)}°</b></div>`).join("")}</div>`;
     card.hidden=false;
   };
@@ -530,7 +530,7 @@ async function weather(){
   if(c&&Date.now()-c.at<30*60e3)return;
   if(!navigator.onLine)return;
   try{
-    const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude=20.97&longitude=-89.62&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=America%2FMerida&forecast_days=2",{credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store"});
+    const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude=20.97&longitude=-89.62&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&temperature_unit=celsius&timezone=America%2FMerida&forecast_days=2",{credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store"});
     const j=await r.json();
     const hours=j.hourly.time.map((t,i)=>({t:new Date(t).getTime(),temp:j.hourly.temperature_2m[i],code:j.hourly.weather_code[i],day:!!j.hourly.is_day[i]}));
     const w={at:Date.now(),temp:j.current.temperature_2m,code:j.current.weather_code,day:!!j.current.is_day,hi:j.daily.temperature_2m_max[0],lo:j.daily.temperature_2m_min[0],hours};
