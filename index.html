@@ -321,6 +321,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
   <div class="stg" id="rStage"></div>
   <div class="ringw"><svg viewBox="0 0 200 200"><circle class="tr" cx="100" cy="100" r="92"/><circle class="pg" id="rRing" cx="100" cy="100" r="92" stroke-dasharray="578.05" stroke-dashoffset="0"/></svg><div id="rTime">0:00</div></div>
   <div class="nx" id="rNext"></div>
+  <div class="nx" id="rHint" style="max-width:300px;text-align:center;margin-top:6px"></div>
   <div class="rctl"><button id="rDim">Night</button><button id="rPause">Pause</button><button id="rEnd2">End</button></div>
 </div>
 <div id="done"><h2 id="doneH">Well done</h2><p id="doneP"></p><button class="btn ghost" id="doneBtn" style="max-width:240px">Close</button></div>
@@ -663,25 +664,42 @@ $("sheetBody").addEventListener("click",e=>{
 let AC=null,master=null,amb=null;
 function audio(){
   if(!AC){try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
-    AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.connect(AC.destination)}
-  if(AC.state==="suspended")AC.resume();return AC;
+    AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.connect(AC.destination);
+    // whenever the sound engine comes back, book the ending bell again on its (possibly paused) clock
+    AC.onstatechange=()=>{if(AC.state==="running"&&R.on&&!R.paused){bookEndBell();if($("rHint").textContent.startsWith("Tap"))$("rHint").textContent=""}}}
+  if(AC.state!=="running"&&AC.state!=="closed"){try{AC.resume().catch(()=>{})}catch(e){}}return AC;
 }
+// iPhone can silently stop the sound engine (state "interrupted" or "suspended": screen lock, a call, a notification,
+// another app's sound). Wake it again on every touch and whenever the app comes back to the front.
+function wakeAudio(){if(AC&&AC.state!=="running"&&AC.state!=="closed"&&!(R.on&&R.paused)){try{AC.resume().catch(()=>{})}catch(e){}}}
+document.addEventListener("pointerdown",wakeAudio,true);document.addEventListener("touchend",wakeAudio,true);
 const CFG={
-  copper:{f:285,p:[[1,1],[2.71,.55],[5.08,.28],[8.3,.12],[12.1,.05]],d:13,beat:1.0035,att:.02},
-  bowl:{f:196,p:[[1,1],[2.76,.45],[5.4,.22],[8.93,.1]],d:9,beat:1.004},
-  bell:{f:523,p:[[1,1],[2,.5],[3,.25],[4.2,.18],[5.4,.1]],d:5,beat:1.002},
-  gong:{f:98,p:[[1,1],[1.48,.6],[2.1,.5],[2.9,.3],[4.1,.2],[5.6,.12]],d:11,beat:1.006},
+  copper:{f:285,p:[[1,1],[2.71,.55],[5.08,.28],[8.3,.12],[12.1,.05]],d:32,beat:1.0035,att:.02},
+  bowl:{f:196,p:[[1,1],[2.76,.45],[5.4,.22],[8.93,.1]],d:26,beat:1.004},
+  bell:{f:523,p:[[1,1],[2,.5],[3,.25],[4.2,.18],[5.4,.1]],d:12,beat:1.002},
+  gong:{f:98,p:[[1,1],[1.48,.6],[2.1,.5],[2.9,.3],[4.1,.2],[5.6,.12]],d:28,beat:1.006},
   wood:{f:880,p:[[1,1],[2.4,.3]],d:.18,beat:1,att:.002}
 };
 function strike(t,type,vol){
-  const c=CFG[type];if(!c)return;const out=AC.createGain();out.gain.value=vol*.28;out.connect(master);
-  c.p.forEach(([r,a],i)=>[1,c.beat].forEach((b,j)=>{const o=AC.createOscillator(),g=AC.createGain();o.type="sine";o.frequency.value=c.f*r*b;const dec=c.d/(1+i*.6);
+  const c=CFG[type];if(!c)return null;const out=AC.createGain();out.gain.value=vol*.28;out.connect(master);
+  c.p.forEach(([r,a],i)=>[1,c.beat].forEach((b,j)=>{const o=AC.createOscillator(),g=AC.createGain();o.type="sine";o.frequency.value=c.f*r*b;const dec=c.d/(1+i*.35);
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a*(j?.5:1),t+(c.att||.012));g.gain.exponentialRampToValueAtTime(.0001,t+dec);o.connect(g);g.connect(out);o.start(t);o.stop(t+dec+.05)}));
+  return out;
 }
 let mineBuf=null;
 async function loadMine(){if(mineBuf||!S.settings.custom)return mineBuf;const bin=atob(S.settings.custom.split(",")[1]),arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);mineBuf=await new Promise((ok,no)=>AC.decodeAudioData(arr.buffer,ok,no));return mineBuf}
+// Plays a bell at audio time t (seconds on the sound engine's clock). Returns what it scheduled, so it can be cancelled.
+function bellAt(sound,n,soft,t){
+  const vol=S.settings.vol*(soft?.55:1),outs=[];
+  if(sound==="mine"&&S.settings.custom&&mineBuf){const gap=Math.max(2,Math.min(mineBuf.duration*.6,5));for(let i=0;i<n;i++){const s=AC.createBufferSource(),g=AC.createGain();s.buffer=mineBuf;g.gain.value=vol;s.connect(g);g.connect(master);s.start(t+i*gap);outs.push(g)}return outs}
+  const type=sound==="mine"?"copper":sound,gap=type==="wood"?.6:type==="copper"?3.8:3.2;for(let i=0;i<n;i++){const o=strike(t+i*gap,type,vol);o&&outs.push(o)}return outs;
+}
 function bell(sound,n,soft){
-  if(!n)return;audio();const vol=S.settings.vol*(soft?.55:1),t=AC.currentTime+.05;
+  if(!n)return;audio();
+  if(AC.state!=="running"){AC.resume().then(()=>bellNow(sound,n,soft),()=>{});return}
+  bellNow(sound,n,soft);
+}
+function bellNow(sound,n,soft){const vol=S.settings.vol*(soft?.55:1),t=AC.currentTime+.05;
   if(sound==="mine"&&S.settings.custom){loadMine().then(buf=>{const gap=Math.max(2,Math.min(buf.duration*.6,5)),t0=AC.currentTime+.05;for(let i=0;i<n;i++){const s=AC.createBufferSource(),g=AC.createGain();s.buffer=buf;g.gain.value=vol;s.connect(g);g.connect(master);s.start(t0+i*gap)}}).catch(()=>{for(let i=0;i<n;i++)strike(t+i*3.8,"copper",vol)});return}
   const type=sound==="mine"?"copper":sound,gap=type==="wood"?.6:type==="copper"?3.8:3.2;for(let i=0;i<n;i++)strike(t+i*gap,type,vol);
 }
@@ -699,37 +717,61 @@ function stopAmbient(){if(!amb)return;const a=amb;amb=null;try{a.g.gain.cancelSc
 
 /* ---------- Keep the screen on ---------- */
 let wake=null;
-async function holdScreen(){try{if("wakeLock" in navigator){wake=await navigator.wakeLock.request("screen");wake.addEventListener("release",()=>{wake=null})}}catch(e){}}
+async function holdScreen(){
+  if(wake||document.visibilityState!=="visible")return;
+  try{if("wakeLock" in navigator){wake=await navigator.wakeLock.request("screen");$("rHint").textContent="";
+      wake.addEventListener("release",()=>{wake=null;if(R.on&&document.visibilityState==="visible")setTimeout(holdScreen,500)});return}}catch(e){}
+  if(R.on)$("rHint").textContent="Your phone may lock itself during this practice. It will still be saved.";
+}
 function releaseScreen(){try{wake&&wake.release()}catch(e){}wake=null}
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&R.on){holdScreen();tick()}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){if(R.on){holdScreen();wakeAudio();tick()}}else saveRun()});
+window.addEventListener("pagehide",()=>saveRun());
 
 /* ---------- Practising ---------- */
 const R={on:false};const CIRC=578.05;let tickI=null,fadeT=null;
+const RUNKEY="stillwaters.run";
+// The practice in progress is kept in phone storage, so it is never lost if the screen locks or iPhone closes the app.
+function saveRun(){try{if(R.on)localStorage.setItem(RUNKEY,JSON.stringify({t:R.t,phases:R.phases,i:R.i,end:R.end,paused:R.paused,left:R.left,fired:[...R.fired],elapsedBefore:R.elapsedBefore,began:R.began,startedAt:R.startedAt}));else localStorage.removeItem(RUNKEY)}catch(e){}}
+function leftMs(now){let ms=R.paused?R.left*1000:Math.max(0,R.end-now);for(let k=R.i+1;k<R.phases.length;k++)ms+=R.phases[k].sec*1000;return ms}
+// Keep the sound engine gently awake (inaudible) and book the ending bell ahead of time on its own clock,
+// so it can still ring if the phone stops the app's timers.
+let keep=null,endBook=null;
+function keepAwake(on){try{if(on&&!keep&&AC){const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=40;g.gain.value=.00001;o.connect(g);g.connect(master);o.start();keep=o}
+  else if(!on&&keep){keep.stop();keep=null}}catch(e){}}
+function cancelEndBell(){if(endBook){endBook.outs.forEach(o=>{try{o.disconnect()}catch(e){}});endBook=null}}
+function bookEndBell(){cancelEndBell();if(!R.on||R.paused||!AC||AC.state!=="running"||!R.t.end.n)return;
+  const at=AC.currentTime+leftMs(Date.now())/1000;endBook={at,outs:bellAt(R.t.end.sound,R.t.end.n,false,at)}}
+function endBellRang(){return !!(endBook&&AC&&AC.state==="running"&&AC.currentTime>=endBook.at-.3)}
 function start(t){
   if(!t||!totalSec(t))return;audio();
   const phases=[];if(S.settings.prep>0)phases.push({name:"Settle in",sec:S.settings.prep,prep:true});
   t.stages.forEach(s=>phases.push({name:s.name,sec:s.sec}));
-  Object.assign(R,{on:true,t,phases,i:0,end:performance.now()+phases[0].sec*1000,paused:false,left:0,fired:new Set(),elapsedBefore:0,began:false,startedAt:Date.now()});
+  Object.assign(R,{on:true,t,phases,i:0,end:Date.now()+phases[0].sec*1000,paused:false,left:0,fired:new Set(),elapsedBefore:0,began:false,startedAt:Date.now()});
   $("runImg").innerHTML=scene(themeOf(todaysQuote()),dayKey(),tod());
   $("runner").classList.toggle("dim",!!S.settings.dim);$("runner").classList.add("on");$("runner").classList.remove("faded");
-  $("rPause").textContent="Pause";holdScreen();beginPhase();clearInterval(tickI);tickI=setInterval(tick,250);tick();fadeLater();
+  $("rPause").textContent="Pause";$("rHint").textContent="";holdScreen();beginPhase();clearInterval(tickI);tickI=setInterval(tick,250);
+  keepAwake(true);bookEndBell();saveRun();tick();fadeLater();
 }
-function beginPhase(){const ph=R.phases[R.i];$("rStage").textContent=ph.prep?"Settle in":(R.phases.filter(p=>!p.prep).length>1?ph.name:"");
-  if(!ph.prep){if(!R.began){R.began=true;bell(R.t.start.sound,R.t.start.n);startAmbient(R.t.ambient)}else bell(R.t.start.sound,1,true)}
+function beginPhase(quiet){const ph=R.phases[R.i];$("rStage").textContent=ph.prep?"Settle in":(R.phases.filter(p=>!p.prep).length>1?ph.name:"");
+  if(!ph.prep){if(!R.began){R.began=true;if(!quiet){bell(R.t.start.sound,R.t.start.n);startAmbient(R.t.ambient)}}else if(!quiet)bell(R.t.start.sound,1,true)}
   const nx=R.phases[R.i+1];$("rNext").textContent=nx?`Next: ${nx.name} · ${fmt(nx.sec)}`:"";}
 function medElapsed(now){const ph=R.phases[R.i];const inPh=ph.sec-(R.paused?R.left:Math.max(0,(R.end-now)/1000));return ph.prep?0:R.elapsedBefore+inPh}
 function tick(){
-  if(!R.on)return;const now=performance.now();
-  while(!R.paused&&now>=R.end){const ph=R.phases[R.i];if(!ph.prep)R.elapsedBefore+=ph.sec;R.i++;if(R.i>=R.phases.length)return finish(true);R.end+=R.phases[R.i].sec*1000;beginPhase()}
+  if(!R.on)return;const now=Date.now();
+  while(!R.paused&&now>=R.end){const ph=R.phases[R.i];if(!ph.prep)R.elapsedBefore+=ph.sec;R.i++;if(R.i>=R.phases.length)return finish(true,R.end);
+    const late=now-R.end>20000;R.end+=R.phases[R.i].sec*1000;beginPhase(late);saveRun()}
   const ph=R.phases[R.i],left=R.paused?R.left:Math.max(0,(R.end-now)/1000);
   $("rTime").textContent=fmt(Math.ceil(left));$("rRing").style.strokeDashoffset=String(CIRC*(1-left/ph.sec));
   const el=medElapsed(now);R.t.intervals.forEach((x,i)=>{if(!R.fired.has(i)&&el>=x.at){R.fired.add(i);if(el-x.at<20)bell(R.t.start.sound,x.n,true)}});
 }
-function finish(full){
-  clearInterval(tickI);const t=R.t;R.on=false;stopAmbient();releaseScreen();
-  const sec=Math.round(full?totalSec(t):medElapsed(performance.now()));
-  if(full)bell(t.end.sound,t.end.n);
-  if(sec>=30){S.log.unshift({t:Date.now(),name:t.name||"Timer",sec,full});S.log=S.log.slice(0,3000);save()}
+function finish(full,endedAt){
+  clearInterval(tickI);const t=R.t,now=Date.now();endedAt=endedAt||now;
+  const sec=Math.round(full?totalSec(t):medElapsed(now));
+  // Ring the ending bell, unless it already rang on time, or the practice ended long ago (a bell then would only startle).
+  if(full&&!endBellRang()){cancelEndBell();if(now-endedAt<60000)bell(t.end.sound,t.end.n)}
+  endBook=null;R.on=false;stopAmbient();releaseScreen();setTimeout(()=>{if(!R.on)keepAwake(false)},15000);
+  if(sec>=30){S.log.unshift({t:endedAt,name:t.name||"Timer",sec,full});S.log=S.log.slice(0,3000);save()}
+  saveRun();
   $("runner").classList.remove("on");
   const {n}=streak();
   $("doneH").textContent=full?"Well done":"Rest well";
@@ -737,8 +779,9 @@ function finish(full){
   $("done").classList.add("on");
 }
 $("doneBtn").onclick=()=>{$("done").classList.remove("on");show(cur)};
-$("rPause").onclick=e=>{e.stopPropagation();if(!R.paused){R.left=Math.max(0,(R.end-performance.now())/1000);R.paused=true;$("rPause").textContent="Resume";if(AC)AC.suspend()}else{if(AC)AC.resume();R.end=performance.now()+R.left*1000;R.paused=false;$("rPause").textContent="Pause"}tick()};
-$("rEnd2").onclick=e=>{e.stopPropagation();if(confirm("End this practice now?"))finish(false)};
+$("rPause").onclick=e=>{e.stopPropagation();if(!R.paused){R.left=Math.max(0,(R.end-Date.now())/1000);R.paused=true;cancelEndBell();$("rPause").textContent="Resume";if(AC)AC.suspend()}
+  else{R.end=Date.now()+R.left*1000;R.paused=false;$("rPause").textContent="Pause";audio();if(AC)AC.resume().then(bookEndBell,()=>{})}saveRun();tick()};
+$("rEnd2").onclick=e=>{e.stopPropagation();if(confirm("End this practice now?")){cancelEndBell();finish(false)}};
 $("rDim").onclick=e=>{e.stopPropagation();$("runner").classList.toggle("dim")};
 function fadeLater(){clearTimeout(fadeT);fadeT=setTimeout(()=>{if(R.on&&!R.paused)$("runner").classList.add("faded")},6000)}
 $("runner").onclick=()=>{$("runner").classList.toggle("faded");if(!$("runner").classList.contains("faded"))fadeLater()};
@@ -813,7 +856,23 @@ function splash(){
   const go=()=>{$("splash").classList.add("gone");setTimeout(()=>$("splash").style.display="none",1500)};
   const tm=setTimeout(go,10500);$("splash").onclick=()=>{clearTimeout(tm);go()};
 }
-show("home");splash();
+function restoreRun(){
+  let r=null;try{r=JSON.parse(localStorage.getItem(RUNKEY))}catch(e){}
+  if(!r||!r.t||!Array.isArray(r.phases))return false;
+  Object.assign(R,r,{on:true,fired:new Set(r.fired||[])});
+  const now=Date.now();
+  if(!R.paused&&now>=R.end+leftMs(R.end)){            // it ended while the app was closed: save it, quietly
+    let end=R.end;for(let k=R.i+1;k<R.phases.length;k++)end+=R.phases[k].sec*1000;
+    finish(true,end);$("doneH").textContent="Practice saved";
+    $("doneP").textContent=`${R.t.name||"Timer"} · finished ${new Date(end).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}`+($("doneP").textContent?` · ${$("doneP").textContent}`:"");return true}
+  // still running: open the practice screen again where it should be
+  $("runImg").innerHTML=scene(themeOf(todaysQuote()),dayKey(),tod());
+  $("runner").classList.toggle("dim",!!S.settings.dim);$("runner").classList.add("on");
+  $("rPause").textContent=R.paused?"Resume":"Pause";beginPhase(true);
+  audio();keepAwake(true);if(AC.state==="running")bookEndBell();else $("rHint").textContent="Tap the screen to bring the bells back.";
+  holdScreen();clearInterval(tickI);tickI=setInterval(tick,250);tick();fadeLater();return true;
+}
+show("home");if(!restoreRun())splash();else $("splash").classList.add("gone");
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
