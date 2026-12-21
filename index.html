@@ -674,10 +674,10 @@ function audio(){
 function wakeAudio(){if(AC&&AC.state!=="running"&&AC.state!=="closed"&&!(R.on&&R.paused)){try{AC.resume().catch(()=>{})}catch(e){}}}
 document.addEventListener("pointerdown",wakeAudio,true);document.addEventListener("touchend",wakeAudio,true);
 const CFG={
-  copper:{f:285,p:[[1,1],[2.71,.55],[5.08,.28],[8.3,.12],[12.1,.05]],d:32,beat:1.0035,att:.02},
-  bowl:{f:196,p:[[1,1],[2.76,.45],[5.4,.22],[8.93,.1]],d:26,beat:1.004},
-  bell:{f:523,p:[[1,1],[2,.5],[3,.25],[4.2,.18],[5.4,.1]],d:12,beat:1.002},
-  gong:{f:98,p:[[1,1],[1.48,.6],[2.1,.5],[2.9,.3],[4.1,.2],[5.6,.12]],d:28,beat:1.006},
+  copper:{f:285,p:[[1,1],[2.71,.55],[5.08,.28],[8.3,.12],[12.1,.05]],d:53,beat:1.0035,att:.02},
+  bowl:{f:196,p:[[1,1],[2.76,.45],[5.4,.22],[8.93,.1]],d:52,beat:1.004},
+  bell:{f:523,p:[[1,1],[2,.5],[3,.25],[4.2,.18],[5.4,.1]],d:50,beat:1.002},
+  gong:{f:98,p:[[1,1],[1.48,.6],[2.1,.5],[2.9,.3],[4.1,.2],[5.6,.12]],d:54,beat:1.006},
   wood:{f:880,p:[[1,1],[2.4,.3]],d:.18,beat:1,att:.002}
 };
 function strike(t,type,vol){
