@@ -338,7 +338,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
     <div class="card">
       <div class="row2"><span class="muted small">This week</span><span class="muted small" id="mvLevel"></span></div>
       <h3 id="mvWeek" style="margin-top:4px"></h3>
-      <p class="note" style="margin-top:8px">Targets: strength 3 times a week, about 150 minutes of easy cardio (talking pace). Strength gets a little harder each week you reach 3 sessions.</p>
+      <p class="note" style="margin-top:8px">Targets: strength 3 times a week, about 150 minutes of easy cardio (talking pace). Strength adds a Tabata block after a week with 3 sessions.</p>
     </div>
     <div class="card" id="mvCheckCard" style="cursor:pointer">
       <div class="row2"><span class="muted small">4-week check</span><span class="muted small" id="mvCheckDue"></span></div>
@@ -948,24 +948,28 @@ const MOVES={
   walk:{n:"Easy walk",h:"Talking pace: you could talk, but not sing."}
 };
 const WARM=["march","arms","hips","hinge","catcow","easysquat"],MAIN=["chair","pushup","bear","bridge","crab","birddog"],COOL=["child","breathe","hamstring"];
-const REST=20,WALK_MIN=30;
+const WALK_MIN=30,ON=20,OFF=10,BLOCK_REST=60;
+// Strength is Tabata: each block is 8 rounds of 20 s hard work and 10 s rest (4 minutes), two moves taking turns.
+const BLOCKS=[["chair","pushup"],["bear","bridge"],["crab","birddog"],["chair","bear"]];
 const MRUN="restore.move.run";
-function mv(){if(!S.move||!Array.isArray(S.move.log))S.move={log:[],level:{work:40,rounds:2,week:""},markers:[]};if(!S.move.markers)S.move.markers=[];return S.move}
+function mv(){if(!S.move||!Array.isArray(S.move.log))S.move={log:[],level:{blocks:3,week:""},markers:[]};if(!S.move.markers)S.move.markers=[];if(!S.move.level.blocks)S.move.level.blocks=3;return S.move}
 const monday=(d=new Date())=>{const m=new Date(d);m.setHours(0,0,0,0);m.setDate(m.getDate()-((m.getDay()+6)%7));return m};
 function weekStats(){const from=monday().getTime(),L=mv().log.filter(l=>l.t>=from);
   return{strength:L.filter(l=>l.kind==="strength"&&l.full).length,cardio:Math.round(L.filter(l=>l.kind==="walk").reduce((a,l)=>a+l.sec,0)/60)}}
-// Each new week: if last week had 3 strength sessions, the work gets a little longer (40 -> 50 s), then a third round.
+// Each new week: if last week had 3 strength sessions, add a Tabata block (3 -> 4).
 function levelUp(){const M=mv(),thisWk=monday(),wk=dayKey(thisWk);if(M.level.week===wk)return;
   if(M.level.week){const ps=new Date(thisWk);ps.setDate(ps.getDate()-7);
     const n=M.log.filter(l=>l.kind==="strength"&&l.full&&l.t>=ps.getTime()&&l.t<thisWk.getTime()).length;
-    if(n>=3){if(M.level.work<50)M.level.work+=5;else if(M.level.rounds<3){M.level.rounds=3;M.level.work=40}}}
+    if(n>=3&&M.level.blocks<BLOCKS.length)M.level.blocks++}
   M.level.week=wk;save()}
 function buildSession(kind){
   if(kind==="walk")return{kind,name:`Easy walk · ${WALK_MIN} min`,phases:[{id:"walk",sec:WALK_MIN*60,part:"Cardio"}]};
   const L=mv().level,ph=[];
   WARM.forEach(id=>ph.push({id,sec:30,part:"Warm-up"}));
-  for(let r=0;r<L.rounds;r++)MAIN.forEach((id,i)=>{ph.push({id,sec:L.work,part:`Round ${r+1} of ${L.rounds}`,work:true});
-    if(!(r===L.rounds-1&&i===MAIN.length-1))ph.push({id:"rest",sec:REST,part:"Rest",nextId:MAIN[(i+1)%MAIN.length]})});
+  for(let b=0;b<L.blocks;b++){const pair=BLOCKS[b];
+    for(let r=0;r<8;r++){const id=pair[r%2];ph.push({id,sec:ON,part:`Tabata ${b+1} of ${L.blocks} · round ${r+1} of 8`,work:true});
+      if(r<7)ph.push({id:"rest",sec:OFF,part:"Rest",nextId:pair[(r+1)%2]})}
+    if(b<L.blocks-1)ph.push({id:"rest",sec:BLOCK_REST,part:"Breathe",nextId:BLOCKS[b+1][0]})}
   COOL.forEach(id=>ph.push({id,sec:40,part:"Cool-down",cool:true}));
   return{kind,name:"Strength",phases:ph};
 }
@@ -1010,10 +1014,10 @@ function renderMove(){levelUp();const k=mvPick||todaysKind(),s=buildSession(k),w
   $("mvTodayLbl").textContent=d?`Done today: ${d.name}. Another is fine.`:mvPick?"Instead":"Today";
   $("mvTodayName").textContent=k==="walk"?"Easy walk":"Strength";
   $("mvTodaySub").textContent=k==="walk"?`${WALK_MIN} minutes at talking pace. A bell at halfway (turn around if you walked out) and at the end.`
-    :`${Math.round(sessSec(s)/60)} min: warm-up, ${L.rounds} rounds of ${MAIN.length} moves (${L.work} s each, ${REST} s rest), cool-down.`;
+    :`${Math.round(sessSec(s)/60)} min: warm-up, ${L.blocks} Tabata blocks (20 s hard, 10 s rest, 8 rounds), cool-down. Work hard, keep good form.`;
   $("mvOther").textContent=k==="walk"?"Do strength instead":"Do the easy walk instead";
   $("mvWeek").textContent=`Strength ${w.strength} of 3 · cardio ${w.cardio} of 150 min`;
-  $("mvLevel").textContent=`Level: ${L.work} s · ${L.rounds} rounds`;
+  $("mvLevel").textContent=`Level: ${L.blocks} Tabata blocks`;
   const m=mv().markers,last=m[0],due=!last||Date.now()-last.t>28*864e5;
   $("mvCheckDue").textContent=due?"Due now · 5 min":`Next ${new Date(last.t+28*864e5).toLocaleDateString(undefined,{month:"short",day:"numeric"})}`;
   $("mvCheckLine").textContent=last?markLine(last,m[m.length-1]):"Your first check";
@@ -1059,12 +1063,12 @@ function bookWalk(){cancelBooked();if(!M.on||M.paused||M.s.kind!=="walk"||!AC||A
   if(half>1500)mBooked.push(...bellAt("copper",2,true,AC.currentTime+half/1000));
   mBooked.push(...bellAt("copper",3,false,AC.currentTime+left/1000))}
 function showPhase(quiet){const p=M.s.phases[M.i],mvx=MOVES[p.id==="rest"?p.nextId:p.id];
-  $("mvPhase").textContent=p.part;$("mvName").textContent=p.id==="rest"?"Rest":mvx.n;
+  $("mvPhase").textContent=p.part;$("mvName").textContent=p.id==="rest"?(p.part==="Breathe"?"Breathe":"Rest"):mvx.n;
   $("mvHow").textContent=p.id==="rest"?`Next: ${mvx.n}`:mvx.h;
   const vid=p.id==="rest"?p.nextId:p.id,url=clipURLs[vid];
   $("mvMedia").innerHTML=url?`<video src="${url}" autoplay loop muted playsinline></video>`:`<div class="ph"><svg viewBox="0 0 24 24"><circle cx="14" cy="4.5" r="2"/><path d="M13 8l-3 5 4 2v5M10 13l-4 1M14 9l4 3"/></svg>Add your own clip of this move under Movement › Your clips</div>`;
   const nx=M.s.phases[M.i+1];$("mvNext").textContent=nx?`Then: ${nx.id==="rest"?"rest":MOVES[nx.id].n}`:"Last one";
-  if(!quiet){if(p.id==="rest"){bell("wood",1,true);say(`Rest. Next, ${mvx.n}.`)}else{bell("wood",2,true);say(p.id==="walk"?"Easy walk. Talking pace: you could talk, but not sing.":mvx.n)}}
+  if(!quiet){if(p.id==="rest"){bell("wood",1,true);say(p.sec>15?`Breathe. Next block: ${mvx.n}.`:`Next, ${mvx.n}.`)}else{bell("wood",2,true);const pv=M.s.phases[M.i-1];say(p.id==="walk"?"Easy walk. Talking pace: you could talk, but not sing.":pv&&pv.id==="rest"?"Go":mvx.n)}}
 }
 function startMove(s){audio();say(" ");loadClips().then(()=>{if(M.on)showPhase(true)});
   Object.assign(M,{on:true,s,i:0,end:Date.now()+s.phases[0].sec*1000,paused:false,left:0,logId:uid(),said:new Set()});
