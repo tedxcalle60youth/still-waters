@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Still Waters">
+<meta name="apple-mobile-web-app-title" content="Restore">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Still Waters</title>
+<title>Restore</title>
 <style>
 :root{
   --bg:#0c1222;--card:rgba(255,255,255,.06);--card2:rgba(255,255,255,.1);--line:rgba(255,255,255,.1);
@@ -190,6 +190,42 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
 .sw:checked{background:#c08043}.sw:checked::after{left:23px}
 .note{font-size:13px;color:var(--faint);line-height:1.5;margin-top:10px}
+
+/* ---------- Restore: doors + Movement ---------- */
+.brand{font-family:var(--serif);font-size:20px;letter-spacing:.06em;color:var(--ink);text-shadow:0 2px 14px rgba(0,0,0,.4)}
+.doors{margin-top:6px}
+.door{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:17px 18px;margin:0 0 12px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.door:active{background:var(--card2)}
+.door.hi{border-color:var(--gold);background:rgba(230,185,128,.12)}
+.door svg{width:34px;height:34px;flex:none;fill:none;stroke:var(--gold);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.door b{display:block;font-family:var(--serif);font-weight:400;font-size:21px}
+.door small{display:block;font-size:13px;color:var(--soft);margin-top:3px}
+.minor{display:flex;gap:12px;justify-content:center;font-size:14px;color:var(--soft);margin:2px 0 4px}
+.minor button{padding:8px 10px;color:var(--soft)}
+.mv{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.mv:last-child{border-bottom:0}
+.mv .nm{flex:1}
+.mv .nm div{font-size:13px;color:var(--soft);margin-top:2px}
+.mv label,.mv button{font-size:13px;padding:7px 11px;border-radius:999px;background:var(--card2);color:var(--ink);white-space:nowrap;cursor:pointer}
+.big{font-family:var(--serif);font-size:30px}
+.mk{display:flex;align-items:center;gap:10px;margin-top:12px}
+.mk span{flex:1}
+.mk input{width:84px;text-align:center}
+#mover{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;background:#070b16;padding:calc(var(--top) + 14px) 20px calc(var(--bot) + 18px);text-align:center}
+#mover.on{display:flex}
+#mvMedia{width:min(88vw,380px);aspect-ratio:4/3;border-radius:22px;overflow:hidden;background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center;margin-bottom:14px}
+#mvMedia video{width:100%;height:100%;object-fit:cover}
+#mvMedia .ph{color:var(--faint);font-size:14px;padding:20px}
+#mvMedia .ph svg{width:70px;height:70px;fill:none;stroke:var(--gold);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;display:block;margin:0 auto 10px;animation:breathe 2.4s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.08)}}
+#mvPhase{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+#mvName{font-family:var(--serif);font-size:30px;margin:6px 0 4px}
+#mvHow{color:var(--soft);font-size:15px;max-width:340px;min-height:40px}
+#mvTime{font-family:var(--serif);font-size:64px;font-variant-numeric:tabular-nums;margin:8px 0 2px}
+#mvBar{width:min(88vw,380px);height:4px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}
+#mvBar i{display:block;height:100%;width:0;background:var(--gold);transition:width .25s linear}
+#mvNext{color:var(--faint);font-size:14px;margin-top:10px;min-height:20px}
+#mover .rctl{margin-top:22px}
 </style>
 </head>
 <body>
@@ -200,15 +236,15 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
 <section class="view" id="v-home">
   <div class="hero">
     <div class="scene" id="heroScene"></div>
-    <div class="top"><span class="chip" id="streakChip">0 days</span></div>
+    <div class="top" style="display:flex;align-items:center;justify-content:space-between"><span class="brand">Restore</span><span class="chip" id="streakChip">0 days</span></div>
     <div class="greet"><h1 id="greet">Good morning</h1><div class="date" id="today"></div></div>
   </div>
   <div class="wrap">
-    <div class="tiles">
-      
-      <button class="tile" data-go="presets"><svg viewBox="0 0 24 24"><path d="M3 18c3-1 6-1 9 0s6 1 9 0M6 14c2-5 10-5 12 0"/><circle cx="12" cy="7" r="2.2"/></svg>Practice</button>
-      <button class="tile" data-go="sleep"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Sleep</button>
-      <button class="tile" data-go="settings"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>More</button>
+    <div class="doors">
+      <button class="door" data-go="presets"><svg viewBox="0 0 24 24"><path d="M3 18c3-1 6-1 9 0s6 1 9 0M6 14c2-5 10-5 12 0"/><circle cx="12" cy="7" r="2.2"/></svg><span><b>Practice</b><small>Your timers and presets</small></span></button>
+      <button class="door hi" data-go="move"><svg viewBox="0 0 24 24"><circle cx="14" cy="4.5" r="2"/><path d="M13 8l-3 5 4 2v5M10 13l-4 1M14 9l4 3"/></svg><span><b>Movement</b><small id="doorMove">Press play</small></span></button>
+      <button class="door" id="doorBasics"><svg viewBox="0 0 24 24"><path d="M12 21c-4-2-7-5-7-10a7 7 0 0 1 14 0c0 5-3 8-7 10z"/><path d="M12 8v6M9 11h6"/></svg><span><b>Daily basics</b><small>Coming next: water, protein, vegetables</small></span></button>
+      <div class="minor"><button data-go="sleep">☾ Sleep</button><button data-go="settings">More</button></div>
     </div>
     <p class="dayq" id="dayQuote"></p>
     <div class="wx" id="wxCard" hidden></div>
@@ -216,6 +252,10 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
       <div class="row2"><span class="muted small">Your practice</span><span class="muted small" id="weekMin"></span></div>
       <h3 id="streakLine" style="margin-top:4px">Day 1</h3>
       <div class="week" id="weekDots"></div>
+    </div>
+    <div class="card" id="moveCard" style="cursor:pointer">
+      <div class="row2"><span class="muted small">Your movement this week</span><span class="muted small" id="moveWk"></span></div>
+      <h3 id="moveLine" style="margin-top:4px">Begin today</h3>
     </div>
     <div class="card" id="sleepCard" style="cursor:pointer">
       <div class="row2"><span class="muted small">Last night</span><span class="muted small" id="sleepAvg"></span></div>
@@ -283,6 +323,35 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
   </div>
 </section>
 
+
+<!-- MOVEMENT -->
+<section class="view" id="v-move">
+  <div class="bar"><button class="ib" data-go="home"><svg viewBox="0 0 24 24"><path d="M15 18 9 12l6-6"/></svg></button><div class="ttl">Movement</div><span class="ib"></span></div>
+  <div class="wrap">
+    <div class="card" style="margin-top:18px">
+      <span class="muted small" id="mvTodayLbl">Today</span>
+      <div class="big" id="mvTodayName" style="margin-top:4px">Strength</div>
+      <p class="muted small" id="mvTodaySub" style="margin:6px 0 0"></p>
+      <button class="btn" id="mvGo" style="background:var(--gold);color:#1a1206;font-weight:600">Press play</button>
+      <button class="btn ghost" id="mvOther">Do the other session instead</button>
+    </div>
+    <div class="card">
+      <div class="row2"><span class="muted small">This week</span><span class="muted small" id="mvLevel"></span></div>
+      <h3 id="mvWeek" style="margin-top:4px"></h3>
+      <p class="note" style="margin-top:8px">Targets: strength 3 times a week, about 150 minutes of easy cardio (talking pace). Strength gets a little harder each week you reach 3 sessions.</p>
+    </div>
+    <div class="card" id="mvCheckCard" style="cursor:pointer">
+      <div class="row2"><span class="muted small">4-week check</span><span class="muted small" id="mvCheckDue"></span></div>
+      <h3 id="mvCheckLine" style="margin-top:4px">Your first check</h3>
+    </div>
+    <div class="lbl">Your clips</div>
+    <div class="card" id="mvClips" style="padding-top:6px;padding-bottom:6px"></div>
+    <p class="note" style="margin:10px 4px">Film each move once, about 10 seconds, or choose a video from Photos. Clips stay only in this app on this phone. They are never uploaded, and the backup file does not include them.</p>
+    <div class="lbl">Recent</div>
+    <div class="card" id="mvLog" style="padding-top:6px;padding-bottom:6px"></div>
+  </div>
+</section>
+
 <!-- SETTINGS -->
 <section class="view" id="v-settings">
   <div class="bar"><button class="ib" data-go="back"><svg viewBox="0 0 24 24"><path d="M15 18 9 12l6-6"/></svg></button><div class="ttl">More</div><span class="ib"></span></div>
@@ -323,6 +392,16 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
   <div class="nx" id="rNext"></div>
   <div class="nx" id="rHint" style="max-width:300px;text-align:center;margin-top:6px"></div>
   <div class="rctl"><button id="rDim">Night</button><button id="rPause">Pause</button><button id="rEnd2">End</button></div>
+</div>
+<div id="mover">
+  <div id="mvMedia"></div>
+  <div id="mvPhase"></div>
+  <div id="mvName"></div>
+  <div id="mvHow"></div>
+  <div id="mvTime">0:00</div>
+  <div id="mvBar"><i id="mvBarI"></i></div>
+  <div id="mvNext"></div>
+  <div class="rctl"><button id="mvPause">Pause</button><button id="mvSkip">Next</button><button id="mvEnd">End</button></div>
 </div>
 <div id="done"><h2 id="doneH">Well done</h2><p id="doneP"></p><button class="btn ghost" id="doneBtn" style="max-width:240px">Close</button></div>
 
@@ -377,6 +456,7 @@ function seed(){
     quotes:SEED_QUOTES.map(([text,src,scene])=>({id:uid(),text,src,scene,on:true})),
     links:SEED_LINKS.map(([name,url])=>({id:uid(),name,url})),
     log:[],sleep:[],
+    move:{log:[],level:{work:40,rounds:2,week:""},markers:[]},
     settings:{vol:.8,prep:10,dim:false,weather:true,splash:true,custom:null}
   };
 }
@@ -455,7 +535,7 @@ function show(v){
   if(cur!==v)prev=cur;cur=v;
   document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));
   window.scrollTo(0,0);
-  ({home:renderHome,timer:renderTimer,sleep:renderSleep,settings:renderSettings})[v]();
+  ({home:renderHome,timer:renderTimer,sleep:renderSleep,settings:renderSettings,move:renderMove})[v]();
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b){if(b.dataset.go==="timer"){tab="timer";editing=null}show(b.dataset.go)}});
 
@@ -485,7 +565,7 @@ function renderHome(){
   if(last&&(Date.now()-last.t)<36*3600e3){$("sleepLine").textContent=`${hm(last.min)} · ${"☾".repeat(last.q||0)}`}else $("sleepLine").textContent="Log last night's sleep";
   const avg=sleepAvg();$("sleepAvg").textContent=avg?`7-night average ${hm(avg)}`:"";
   $("links").innerHTML=S.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer"><span>${esc(l.name)}</span><span>↗</span></a>`).join("")||`<p class="muted small" style="padding:12px 2px">Add links under More.</p>`;
-  weather();
+  renderMoveHome();weather();
 }
 $("sleepCard").onclick=()=>show("sleep");
 $("journeyCard").onclick=()=>{show("settings");setTimeout(()=>$("logList").scrollIntoView({behavior:"smooth"}),100)};
@@ -835,16 +915,192 @@ $("quoteEditBtn").onclick=()=>{
     if(e.target.id==="qAdd"){const t=$("qT").value.trim();if(!t)return;S.quotes.push({id:uid(),text:t,src:$("qS").value.trim(),scene:$("qSc").value,on:true});save();$("qT").value="";$("qS").value="";draw()}};
 };
 $("exportBtn").onclick=async()=>{
-  const blob=new Blob([JSON.stringify(S)],{type:"application/json"}),name=`still-waters-backup-${dayKey()}.json`;
+  const blob=new Blob([JSON.stringify(S)],{type:"application/json"}),name=`restore-backup-${dayKey()}.json`;
   const file=new File([blob],name,{type:"application/json"});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:"Still Waters backup"});return}catch(e){if(e.name==="AbortError")return}}
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:"Restore backup"});return}catch(e){if(e.name==="AbortError")return}}
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 };
 $("importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{const d=JSON.parse(await f.text());if(!Array.isArray(d.presets))throw 0;if(confirm("Replace everything in this app with this backup?")){S={...seed(),...d,settings:{...seed().settings,...(d.settings||{})}};save();show("home")}}
-  catch(err){alert("That file is not a Still Waters backup.")}e.target.value=""};
+  catch(err){alert("That file is not a Restore (or Still Waters) backup.")}e.target.value=""};
 // closing the sheet from other sheets (quotes)
 document.addEventListener("click",e=>{if(e.target.closest("#sheet [data-close]")&&$("sheet").dataset.kind==="quotes"){$("sheet").classList.remove("on");$("sheetBg").classList.remove("on")}});
+
+/* ---------- Movement (Restore) ---------- */
+// Hit-play sessions: each move shows your own clip (kept only on this phone), says its name out loud and runs its timer.
+// Moves are common bodyweight and animal-style moves, gentle on the joints. Change them here.
+const MOVES={
+  march:{n:"March in place",h:"Lift your knees, swing your arms, breathe easy."},
+  arms:{n:"Arm circles",h:"Big slow circles, forward, then back."},
+  hips:{n:"Hip circles",h:"Hands on hips. Slow circles, both ways."},
+  hinge:{n:"Hip hinge",h:"Soft knees, push your hips back with a flat back, then stand tall."},
+  catcow:{n:"Cat and cow",h:"On hands and knees. Round your back, then let it sag gently."},
+  easysquat:{n:"Easy squats",h:"Small, easy squats to wake up the knees and hips."},
+  chair:{n:"Chair squat",h:"Sit down to a chair and stand up again, hands off your knees."},
+  pushup:{n:"Counter push-up",h:"Hands on a counter or wall, body straight, chest to your hands."},
+  bear:{n:"Bear crawl",h:"Hands and feet, knees just off the floor. Crawl forward and back, or hold still."},
+  bridge:{n:"Glute bridge",h:"On your back, knees bent. Squeeze and lift your hips, lower slowly."},
+  crab:{n:"Crab reach",h:"Sit, hands behind you. Lift your hips and reach one arm over. Switch sides."},
+  birddog:{n:"Bird dog",h:"On hands and knees. Reach the opposite arm and leg long. Switch sides."},
+  child:{n:"Child's pose",h:"Knees wide, sit back toward your heels, arms long. Breathe."},
+  breathe:{n:"Slow breathing",h:"In through the nose for four, out for six."},
+  hamstring:{n:"Hamstring stretch",h:"One heel forward, hinge at the hips, gentle stretch. Switch halfway."},
+  walk:{n:"Easy walk",h:"Talking pace: you could talk, but not sing."}
+};
+const WARM=["march","arms","hips","hinge","catcow","easysquat"],MAIN=["chair","pushup","bear","bridge","crab","birddog"],COOL=["child","breathe","hamstring"];
+const REST=20,WALK_MIN=30;
+const MRUN="restore.move.run";
+function mv(){if(!S.move||!Array.isArray(S.move.log))S.move={log:[],level:{work:40,rounds:2,week:""},markers:[]};if(!S.move.markers)S.move.markers=[];return S.move}
+const monday=(d=new Date())=>{const m=new Date(d);m.setHours(0,0,0,0);m.setDate(m.getDate()-((m.getDay()+6)%7));return m};
+function weekStats(){const from=monday().getTime(),L=mv().log.filter(l=>l.t>=from);
+  return{strength:L.filter(l=>l.kind==="strength"&&l.full).length,cardio:Math.round(L.filter(l=>l.kind==="walk").reduce((a,l)=>a+l.sec,0)/60)}}
+// Each new week: if last week had 3 strength sessions, the work gets a little longer (40 -> 50 s), then a third round.
+function levelUp(){const M=mv(),thisWk=monday(),wk=dayKey(thisWk);if(M.level.week===wk)return;
+  if(M.level.week){const ps=new Date(thisWk);ps.setDate(ps.getDate()-7);
+    const n=M.log.filter(l=>l.kind==="strength"&&l.full&&l.t>=ps.getTime()&&l.t<thisWk.getTime()).length;
+    if(n>=3){if(M.level.work<50)M.level.work+=5;else if(M.level.rounds<3){M.level.rounds=3;M.level.work=40}}}
+  M.level.week=wk;save()}
+function buildSession(kind){
+  if(kind==="walk")return{kind,name:`Easy walk · ${WALK_MIN} min`,phases:[{id:"walk",sec:WALK_MIN*60,part:"Cardio"}]};
+  const L=mv().level,ph=[];
+  WARM.forEach(id=>ph.push({id,sec:30,part:"Warm-up"}));
+  for(let r=0;r<L.rounds;r++)MAIN.forEach((id,i)=>{ph.push({id,sec:L.work,part:`Round ${r+1} of ${L.rounds}`,work:true});
+    if(!(r===L.rounds-1&&i===MAIN.length-1))ph.push({id:"rest",sec:REST,part:"Rest",nextId:MAIN[(i+1)%MAIN.length]})});
+  COOL.forEach(id=>ph.push({id,sec:40,part:"Cool-down",cool:true}));
+  return{kind,name:"Strength",phases:ph};
+}
+const sessSec=s=>s.phases.reduce((a,p)=>a+p.sec,0);
+function todaysKind(){const d=new Date().getDay(),w=weekStats();
+  if(d===1||d===3||d===5)return"strength";if(d===2||d===4)return"walk";
+  return w.strength<3?"strength":"walk"}
+function doneToday(){const k=dayKey();return mv().log.find(l=>l.full&&dayKey(new Date(l.t))===k)}
+let mvPick=null;
+
+/* clips: kept in this phone's own database (IndexedDB), never uploaded */
+let clipDbP=null;
+function cdb(){return clipDbP||(clipDbP=new Promise((ok,no)=>{const r=indexedDB.open("restore-clips",1);r.onupgradeneeded=()=>r.result.createObjectStore("clips");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))}
+async function clipTx(mode,fn){const db=await cdb();return new Promise((ok,no)=>{const t=db.transaction("clips",mode),st=t.objectStore("clips");const r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})}
+const clipPut=(id,b)=>clipTx("readwrite",st=>st.put(b,id)),clipDel=id=>clipTx("readwrite",st=>st.delete(id)),clipKeys=()=>clipTx("readonly",st=>st.getAllKeys()),clipGet=id=>clipTx("readonly",st=>st.get(id));
+async function drawClips(){
+  let have=[];try{have=await clipKeys()||[]}catch(e){}
+  const ids=[...MAIN,...WARM,...COOL];
+  $("mvClips").innerHTML=ids.map(id=>`<div class="mv"><div class="nm">${esc(MOVES[id].n)}<div>${have.includes(id)?"Your clip is saved":"No clip yet"}</div></div>
+    <label>${have.includes(id)?"Replace":"Add clip"}<input type="file" accept="video/*" data-clip="${id}" hidden></label>${have.includes(id)?`<button data-clipview="${id}">Play</button>`:""}</div>`).join("");
+}
+$("mvClips").addEventListener("change",async e=>{const id=e.target.dataset.clip,f=e.target.files&&e.target.files[0];if(!id||!f)return;
+  if(f.size>150e6){alert("That video is very large. Please trim it to about 10 seconds.");return}
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();await clipPut(id,f);drawClips()}catch(err){alert("The clip could not be saved on this phone (storage may be full).")}});
+$("mvClips").addEventListener("click",async e=>{const b=e.target.closest("[data-clipview]");if(!b)return;const blob=await clipGet(b.dataset.clipview);if(!blob)return;
+  const url=URL.createObjectURL(blob);$("sheetBody").innerHTML=`<h2>${esc(MOVES[b.dataset.clipview].n)}</h2><video src="${url}" autoplay loop muted playsinline style="width:100%;border-radius:16px"></video><button class="btn warn" id="clipRm" data-id="${b.dataset.clipview}">Remove this clip</button><button class="btn gold" data-close>Done</button>`;
+  $("sheet").dataset.kind="clip";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
+  $("clipRm").onclick=async()=>{if(confirm("Remove this clip?")){await clipDel($("clipRm").dataset.id);$("sheet").classList.remove("on");$("sheetBg").classList.remove("on");drawClips()}}});
+
+/* home */
+function renderMoveHome(){levelUp();const w=weekStats(),k=todaysKind(),d=doneToday();
+  $("doorMove").textContent=d?`Done today · ${d.name}`:`Today: ${k==="walk"?`Easy walk · ${WALK_MIN} min`:`Strength · ${Math.round(sessSec(buildSession("strength"))/60)} min`} · press play`;
+  $("moveLine").textContent=`Strength ${w.strength} of 3 · cardio ${w.cardio} of 150 min`;
+  const last=mv().markers[0];$("moveWk").textContent=!last||Date.now()-last.t>28*864e5?"4-week check due":"";
+}
+$("moveCard").onclick=()=>show("move");
+$("doorBasics").onclick=()=>{$("sheetBody").innerHTML=`<h2>Daily basics</h2><p class="note" style="text-align:center">Coming next, after Movement is working for you: water, protein at each meal, vegetables. A few taps a day, never a food log. Vitamins only after a blood test with your doctor.</p><button class="btn gold" data-close>Close</button>`;
+  $("sheet").dataset.kind="basics";$("sheet").classList.add("on");$("sheetBg").classList.add("on")};
+
+/* Movement screen */
+function renderMove(){levelUp();const k=mvPick||todaysKind(),s=buildSession(k),w=weekStats(),L=mv().level,d=doneToday();
+  $("mvTodayLbl").textContent=d?`Done today: ${d.name}. Another is fine.`:mvPick?"Instead":"Today";
+  $("mvTodayName").textContent=k==="walk"?"Easy walk":"Strength";
+  $("mvTodaySub").textContent=k==="walk"?`${WALK_MIN} minutes at talking pace. A bell at halfway (turn around if you walked out) and at the end.`
+    :`${Math.round(sessSec(s)/60)} min: warm-up, ${L.rounds} rounds of ${MAIN.length} moves (${L.work} s each, ${REST} s rest), cool-down.`;
+  $("mvOther").textContent=k==="walk"?"Do strength instead":"Do the easy walk instead";
+  $("mvWeek").textContent=`Strength ${w.strength} of 3 · cardio ${w.cardio} of 150 min`;
+  $("mvLevel").textContent=`Level: ${L.work} s · ${L.rounds} rounds`;
+  const m=mv().markers,last=m[0],due=!last||Date.now()-last.t>28*864e5;
+  $("mvCheckDue").textContent=due?"Due now · 5 min":`Next ${new Date(last.t+28*864e5).toLocaleDateString(undefined,{month:"short",day:"numeric"})}`;
+  $("mvCheckLine").textContent=last?markLine(last,m[m.length-1]):"Your first check";
+  $("mvLog").innerHTML=mv().log.slice(0,12).map(l=>`<div class="night"><span style="flex:1">${esc(l.name)}${l.full?"":" (part)"}</span><span class="muted">${new Date(l.t).toLocaleDateString(undefined,{month:"short",day:"numeric"})}</span><span class="h" style="width:64px">${fmt(l.sec)}</span></div>`).join("")||`<p class="muted small" style="padding:10px 0">Your sessions will show here.</p>`;
+  drawClips();
+}
+$("mvOther").onclick=()=>{const k=mvPick||todaysKind();mvPick=k==="walk"?"strength":"walk";renderMove()};
+$("mvGo").onclick=()=>startMove(buildSession(mvPick||todaysKind()));
+
+/* 4-week check: the markers most tied to a long, able life */
+const MK=[["stand","Chair stands in 30 s","count"],["push","Counter push-ups in a row","count"],["legL","One-leg stand, left (s, up to 30)","sec"],["legR","One-leg stand, right (s, up to 30)","sec"],["floor","Sit to the floor and up (score 0-10)","score"],["rhr","Resting heart rate (optional)","bpm"]];
+function markLine(a,first){const p=[`${a.stand??"–"} stands`,`${a.push??"–"} push-ups`,`balance ${Math.min(a.legL||0,a.legR||0)} s`,`floor ${a.floor??"–"}/10`];
+  return p.join(" · ")+(first&&first!==a?` (first: ${first.stand??"–"} stands)`:"")}
+$("mvCheckCard").onclick=()=>{
+  $("sheetBody").innerHTML=`<h2>4-week check</h2><p class="note" style="text-align:center;margin-top:-6px">About 5 minutes. Do your best with good form, no straining.</p>
+  ${MK.map(([k,l])=>`<div class="mk"><span>${l}</span><input type="number" inputmode="decimal" id="mk_${k}"></div>`).join("")}
+  <button class="btn" id="mk30">Start 30 s for the chair stands</button>
+  <p class="note">Floor score: sit down on the floor and stand back up. Start at 10. Take off 1 for each hand, knee or forearm you lean on, and ½ for a wobble.</p>
+  <button class="btn gold" id="mkSave">Save</button><button class="btn ghost" data-close>Cancel</button>`;
+  $("sheet").dataset.kind="markers";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
+  $("mk30").onclick=()=>{audio();bell("wood",1);say("Go");setTimeout(()=>{bell("copper",1);say("Stop. Count your stands.")},30000)};
+  $("mkSave").onclick=()=>{const r={t:Date.now()};let any=false;MK.forEach(([k])=>{const v=$("mk_"+k).value;if(v!==""){r[k]=+v;any=true}});
+    if(any){mv().markers.unshift(r);save()}$("sheet").classList.remove("on");$("sheetBg").classList.remove("on");renderMove()};
+};
+
+/* speaking: the phone's own voice, works offline */
+function say(t){try{if(!("speechSynthesis" in window)||!t)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=.95;speechSynthesis.speak(u)}catch(e){}}
+
+/* the player */
+const M={on:false};let mTick=null,mBooked=[],clipURLs={};
+function saveMove(){try{if(M.on)localStorage.setItem(MRUN,JSON.stringify({s:M.s,i:M.i,end:M.end,paused:M.paused,left:M.left,logId:M.logId,said:[...M.said]}));else localStorage.removeItem(MRUN)}catch(e){}}
+// The session is written to the log at the start and kept up to date, so it is never lost.
+function logMove(full){const L=mv().log;let e=L.find(l=>l.id===M.logId);
+  const done=M.s.phases.slice(0,M.i).reduce((a,p)=>a+p.sec,0)+(M.s.phases[M.i]?M.s.phases[M.i].sec-(M.paused?M.left:Math.max(0,(M.end-Date.now())/1000)):0);
+  if(!e){e={id:M.logId,t:Date.now(),kind:M.s.kind,name:M.s.name,sec:0,full:false};L.unshift(e);mv().log=L.slice(0,2000)}
+  e.sec=Math.round(Math.max(e.sec,done));if(full)e.full=true;save()}
+async function loadClips(){Object.values(clipURLs).forEach(u=>URL.revokeObjectURL(u));clipURLs={};
+  try{const ks=await clipKeys()||[];for(const k of ks){const b=await clipGet(k);if(b)clipURLs[k]=URL.createObjectURL(b)}}catch(e){}}
+function cancelBooked(){mBooked.forEach(o=>{try{o.disconnect()}catch(e){}});mBooked=[]}
+// walk: book the halfway and end bells on the sound engine's own clock, so they can ring with the screen locked
+function bookWalk(){cancelBooked();if(!M.on||M.paused||M.s.kind!=="walk"||!AC||AC.state!=="running")return;
+  const left=M.end-Date.now(),tot=M.s.phases[0].sec*1000,half=left-tot/2;
+  if(half>1500)mBooked.push(...bellAt("copper",2,true,AC.currentTime+half/1000));
+  mBooked.push(...bellAt("copper",3,false,AC.currentTime+left/1000))}
+function showPhase(quiet){const p=M.s.phases[M.i],mvx=MOVES[p.id==="rest"?p.nextId:p.id];
+  $("mvPhase").textContent=p.part;$("mvName").textContent=p.id==="rest"?"Rest":mvx.n;
+  $("mvHow").textContent=p.id==="rest"?`Next: ${mvx.n}`:mvx.h;
+  const vid=p.id==="rest"?p.nextId:p.id,url=clipURLs[vid];
+  $("mvMedia").innerHTML=url?`<video src="${url}" autoplay loop muted playsinline></video>`:`<div class="ph"><svg viewBox="0 0 24 24"><circle cx="14" cy="4.5" r="2"/><path d="M13 8l-3 5 4 2v5M10 13l-4 1M14 9l4 3"/></svg>Add your own clip of this move under Movement › Your clips</div>`;
+  const nx=M.s.phases[M.i+1];$("mvNext").textContent=nx?`Then: ${nx.id==="rest"?"rest":MOVES[nx.id].n}`:"Last one";
+  if(!quiet){if(p.id==="rest"){bell("wood",1,true);say(`Rest. Next, ${mvx.n}.`)}else{bell("wood",2,true);say(p.id==="walk"?"Easy walk. Talking pace: you could talk, but not sing.":mvx.n)}}
+}
+function startMove(s){audio();say(" ");loadClips().then(()=>{if(M.on)showPhase(true)});
+  Object.assign(M,{on:true,s,i:0,end:Date.now()+s.phases[0].sec*1000,paused:false,left:0,logId:uid(),said:new Set()});
+  $("mover").classList.add("on");$("mvPause").textContent="Pause";bell("copper",1);showPhase(false);holdScreen();keepAwake(true);
+  logMove(false);saveMove();bookWalk();clearInterval(mTick);mTick=setInterval(mvTickFn,250);mvTickFn()}
+function mvTickFn(){if(!M.on)return;const now=Date.now();
+  while(!M.paused&&now>=M.end){M.i++;if(M.s.phases[M.i]&&M.s.phases[M.i].cool&&!M.s.phases[M.i-1].cool)logMove(true);
+    if(M.i>=M.s.phases.length)return endMove(true,now-M.end<60000);
+    M.end+=M.s.phases[M.i].sec*1000;showPhase(now-M.end+M.s.phases[M.i].sec*1000>20000);logMove(false);saveMove()}
+  const p=M.s.phases[M.i],left=M.paused?M.left:Math.max(0,(M.end-now)/1000);
+  $("mvTime").textContent=fmt(Math.ceil(left));$("mvBarI").style.width=`${100*(1-left/p.sec)}%`;
+  if(!M.paused&&p.id!=="walk"&&left<=3.2&&left>0.3){const k=M.i+":"+Math.ceil(left);if(!M.said.has(k)){M.said.add(k);bell("wood",1,true)}}
+  if(p.id==="walk"&&!M.paused){const el=p.sec-left;[[600,"Ten minutes. Still at talking pace?"],[p.sec/2,"Halfway. Turn around now if you walked out."],[1200,"Twenty minutes. Ten to go."]].forEach(([at,t])=>{const k="w"+at;if(el>=at&&el-at<20&&!M.said.has(k)){M.said.add(k);say(t)}})}
+}
+function endMove(full,ring){clearInterval(mTick);cancelBooked();
+  if(full){logMove(true);if(ring&&M.s.kind!=="walk")bell("copper",2);if(ring)say("Well done.")}else logMove(false);
+  M.on=false;saveMove();releaseScreen();setTimeout(()=>{if(!M.on&&!R.on)keepAwake(false)},15000);
+  $("mover").classList.remove("on");$("mvMedia").innerHTML="";
+  const e=mv().log.find(l=>l.id===M.logId),w=weekStats();
+  $("doneH").textContent=full?"Well done":"Saved";
+  $("doneP").textContent=`${e?e.name:""}${e?` · ${fmt(e.sec)}`:""} · strength ${w.strength} of 3 this week`;
+  $("done").classList.add("on");mvPick=null;
+}
+$("mvPause").onclick=()=>{if(!M.paused){M.left=Math.max(0,(M.end-Date.now())/1000);M.paused=true;cancelBooked();$("mvPause").textContent="Resume";try{speechSynthesis.cancel()}catch(e){}$("mvMedia").querySelector("video")?.pause()}
+  else{M.end=Date.now()+M.left*1000;M.paused=false;$("mvPause").textContent="Pause";audio();bookWalk();$("mvMedia").querySelector("video")?.play().catch(()=>{})}logMove(false);saveMove();mvTickFn()};
+$("mvSkip").onclick=()=>{if(M.paused)return;M.end=Date.now();mvTickFn()};
+$("mvEnd").onclick=()=>{if(confirm("End this session now? What you did is saved."))endMove(false,false)};
+document.addEventListener("visibilitychange",()=>{if(!M.on)return;if(document.visibilityState==="visible"){holdScreen();wakeAudio();mvTickFn();if(AC&&AC.state==="running")bookWalk()}else{logMove(false);saveMove()}});
+window.addEventListener("pagehide",()=>{if(M.on){logMove(false);saveMove()}});
+function restoreMove(){let r=null;try{r=JSON.parse(localStorage.getItem(MRUN))}catch(e){}
+  if(!r||!r.s||!Array.isArray(r.s.phases))return false;
+  Object.assign(M,r,{on:true,said:new Set(r.said||[])});
+  let finish=M.end;for(let k=M.i+1;k<M.s.phases.length;k++)finish+=M.s.phases[k].sec*1000;
+  if(!M.paused&&Date.now()>=finish){M.i=M.s.phases.length-1;M.end=finish;endMove(true,false);$("doneH").textContent="Session saved";return true}
+  audio();keepAwake(true);loadClips().then(()=>{if(M.on)showPhase(true)});showPhase(true);$("mover").classList.add("on");$("mvPause").textContent=M.paused?"Resume":"Pause";
+  holdScreen();clearInterval(mTick);mTick=setInterval(mvTickFn,250);mvTickFn();return true}
 
 /* ---------- Opening quote ---------- */
 function splash(){
@@ -872,7 +1128,7 @@ function restoreRun(){
   audio();keepAwake(true);if(AC.state==="running")bookEndBell();else $("rHint").textContent="Tap the screen to bring the bells back.";
   holdScreen();clearInterval(tickI);tickI=setInterval(tick,250);tick();fadeLater();return true;
 }
-show("home");if(!restoreRun())splash();else $("splash").classList.add("gone");
+show(location.hash==="#move"?"move":"home");if(restoreRun()||restoreMove())$("splash").classList.add("gone");else if(location.hash==="#move"){$("splash").classList.add("gone");$("splash").style.display="none"}else splash();
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
