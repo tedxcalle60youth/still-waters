@@ -1,6 +1,6 @@
 {
-  "name": "Restore",
-  "short_name": "Restore",
+  "name": "Longevity",
+  "short_name": "Longevity",
   "description": "A private, offline home for practice, movement and daily health.",
   "start_url": "./",
   "scope": "./",
