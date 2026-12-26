@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Restore">
+<meta name="apple-mobile-web-app-title" content="Longevity">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Restore</title>
+<title>Longevity</title>
 <style>
 :root{
   --bg:#0c1222;--card:rgba(255,255,255,.06);--card2:rgba(255,255,255,.1);--line:rgba(255,255,255,.1);
@@ -236,7 +236,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
 <section class="view" id="v-home">
   <div class="hero">
     <div class="scene" id="heroScene"></div>
-    <div class="top" style="display:flex;align-items:center;justify-content:space-between"><span class="brand">Restore</span><span class="chip" id="streakChip">0 days</span></div>
+    <div class="top" style="display:flex;align-items:center;justify-content:space-between"><span class="brand">Longevity</span><span class="chip" id="streakChip">0 days</span></div>
     <div class="greet"><h1 id="greet">Good morning</h1><div class="date" id="today"></div></div>
   </div>
   <div class="wrap">
@@ -915,14 +915,14 @@ $("quoteEditBtn").onclick=()=>{
     if(e.target.id==="qAdd"){const t=$("qT").value.trim();if(!t)return;S.quotes.push({id:uid(),text:t,src:$("qS").value.trim(),scene:$("qSc").value,on:true});save();$("qT").value="";$("qS").value="";draw()}};
 };
 $("exportBtn").onclick=async()=>{
-  const blob=new Blob([JSON.stringify(S)],{type:"application/json"}),name=`restore-backup-${dayKey()}.json`;
+  const blob=new Blob([JSON.stringify(S)],{type:"application/json"}),name=`longevity-backup-${dayKey()}.json`;
   const file=new File([blob],name,{type:"application/json"});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:"Restore backup"});return}catch(e){if(e.name==="AbortError")return}}
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:"Longevity backup"});return}catch(e){if(e.name==="AbortError")return}}
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 };
 $("importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{const d=JSON.parse(await f.text());if(!Array.isArray(d.presets))throw 0;if(confirm("Replace everything in this app with this backup?")){S={...seed(),...d,settings:{...seed().settings,...(d.settings||{})}};save();show("home")}}
-  catch(err){alert("That file is not a Restore (or Still Waters) backup.")}e.target.value=""};
+  catch(err){alert("That file is not a Longevity (or Restore or Still Waters) backup.")}e.target.value=""};
 // closing the sheet from other sheets (quotes)
 document.addEventListener("click",e=>{if(e.target.closest("#sheet [data-close]")&&$("sheet").dataset.kind==="quotes"){$("sheet").classList.remove("on");$("sheetBg").classList.remove("on")}});
 
