@@ -221,6 +221,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
 .seg{display:flex;gap:8px;margin-top:10px}.seg button,.chips button{flex:1;padding:12px 6px;border-radius:14px;border:1px solid var(--line);background:none;color:var(--soft);font:inherit;font-size:14px}
 .seg button.on,.chips button.on{background:linear-gradient(145deg,#e6b980,#c08043);color:#1b1206;border-color:transparent}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chips button{flex:0 0 calc(33.3% - 6px)}
+#mvMedia img{width:100%;height:100%;object-fit:contain;background:#000;display:block}#mvImg.dim{opacity:.45}#mvMedia img[hidden],#mvCap[hidden]{display:none}#mvCap{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.6);color:#fff;border-radius:10px;padding:3px 9px;font-size:15px;font-weight:600}
 #mvMedia .ph{color:var(--faint);font-size:14px;padding:20px}
 .bigword{font-family:var(--serif,Georgia,serif);font-size:56px;color:var(--gold);letter-spacing:.02em}
 #lkMedia .bigword{font-size:52px}
@@ -420,7 +421,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
   <div class="rctl"><button id="rDim">Night</button><button id="rPause">Pause</button><button id="rEnd2">End</button></div>
 </div>
 <div id="mover">
-  <div id="mvMedia"><video id="mvVid" muted playsinline loop preload="auto" disablepictureinpicture aria-label="How to do it"></video><div class="ph" id="mvPh" hidden></div></div>
+  <div id="mvMedia"><video id="mvVid" muted playsinline loop preload="auto" disablepictureinpicture aria-label="How to do it"></video><div class="ph" id="mvPh" hidden></div><img id="mvImg" alt="" hidden><div id="mvCap" hidden></div></div>
   <div id="mvSide">
   <div id="mvPhase"></div>
   <div id="mvName"></div>
@@ -1000,7 +1001,14 @@ function figStart(){}
 // iPhone keep playing it as the clips change (Low Power Mode blocks videos that try to start on their own).
 function playVid(){const v=$("mvVid");if(v.hidden||!v.getAttribute("src"))return;v.muted=true;v.defaultMuted=true;
   try{const p=v.play();if(p&&p.then)p.then(()=>$("mvMedia").classList.remove("tap"),()=>$("mvMedia").classList.add("tap"))}catch(e){$("mvMedia").classList.add("tap")}}
-function showClip(move,dim){const v=$("mvVid"),ph=$("mvPh"),f=CLIPS[move];
+// A move with no video loops the owner's book pictures, 3 s each, if they are on this phone.
+let mvPicT=null,mvPicMove=null;
+function stopPics(){clearInterval(mvPicT);mvPicT=null;mvPicMove=null;$("mvImg").hidden=true;$("mvCap").hidden=true}
+function showClip(move,dim){const v=$("mvVid"),ph=$("mvPh"),f=CLIPS[move],pics=f?[]:bookPics(move);
+  if(pics.length){if(mvPicMove===move){$("mvImg").classList.toggle("dim",!!dim);return}stopPics();try{v.pause()}catch(e){}v.hidden=true;ph.hidden=true;$("mvMedia").classList.remove("tap");
+    const im=$("mvImg"),cap=$("mvCap");let i=0;const step=()=>{im.src=pics[i%pics.length];cap.textContent=`Book picture ${i%pics.length+1} of ${pics.length}`;i++};
+    im.hidden=false;cap.hidden=false;im.classList.toggle("dim",!!dim);step();mvPicMove=move;mvPicT=setInterval(step,3000);return}
+  stopPics();
   if(f){if(v.dataset.f!==f){v.dataset.f=f;v.src=`clips/${f}.mp4`}v.hidden=false;ph.hidden=true;v.classList.toggle("dim",!!dim);playVid()}
   else{try{v.pause()}catch(e){}v.hidden=true;$("mvMedia").classList.remove("tap");ph.hidden=false;ph.innerHTML=noClip(move)}}
 $("mvMedia").addEventListener("click",playVid);
@@ -1112,7 +1120,7 @@ function lookThrough(s){if(!s)return;const ids=[];s.phases.forEach(p=>{if(p.id!=
   const pick=id=>{cur=id;clearTimeout(bt);$("sheetBody").querySelectorAll(".lkRow").forEach(r=>r.style.background=r.dataset.mv===id?"rgba(212,175,106,.12)":"");
     const pics=bookPics(id);if(!pics.length){showClip(id);return}
     v.pause();v.style.display="none";ph.style.display="none";let i=0;
-    const step=()=>{if(cur!==id||!$("lkImg"))return;if(i>=pics.length){showClip(id);return}im.src=pics[i];im.style.display="";cap.textContent=`Book picture ${i+1} of ${pics.length}`;cap.style.display="";i++;bt=setTimeout(step,3000)};step()};
+    const step=()=>{if(cur!==id||!$("lkImg"))return;if(i>=pics.length){if(CLIPS[id]){showClip(id);return}i=0}im.src=pics[i];im.style.display="";cap.textContent=`Book picture ${i+1} of ${pics.length}`;cap.style.display="";i++;bt=setTimeout(step,3000)};step()};
   $("lkMedia").onclick=()=>{if(cur)pick(cur)};
   $("sheetBody").querySelectorAll(".lkRow").forEach(r=>r.onclick=()=>pick(r.dataset.mv));if(ids.length)pick(ids[0])}
 function swapFor(id){const pains=activePains().map(p=>p[0]),hm=hurtMoves();let m=id,g=0;
@@ -1399,7 +1407,7 @@ function endMove(full,ring){clearInterval(mTick);cancelBooked();
   save();full=full&&verdict==="real";
   if(full&&verdict==="real"&&M.s.kind!=="test"){const w=where();if(w.state==="on"&&M.s.code===weekCodes(w.cycle,w.week)[w.slot]){mv().pos=(mv().pos||0)+1;save()}}if(full&&ring){bell("copper",2);say("Well done.")}
   M.on=false;saveMove();releaseScreen();setTimeout(()=>{if(!M.on&&!R.on)keepAwake(false)},15000);
-  $("mover").classList.remove("on");try{$("mvVid").pause()}catch(e){}$("mvRec").innerHTML="";$("mvRec").dataset.i="";mvPick=null;
+  $("mover").classList.remove("on");try{$("mvVid").pause()}catch(e){}stopPics();$("mvRec").innerHTML="";$("mvRec").dataset.i="";mvPick=null;
   if(verdict==="browse"){show("move");renderMove();return}
   if(verdict==="ask"){$("sheetBody").innerHTML=`<h2>Did you train?</h2><p class="note" style="text-align:center">Most of this session was skipped. Count it as a workout?</p><button class="btn gold" id="askYes">Yes, I trained</button><button class="btn ghost" id="askNo">No, I was just looking</button>`;
     $("sheet").dataset.kind="ask";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
