@@ -226,6 +226,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
 #mvPhase{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
 #mvName{font-family:var(--serif);font-size:30px;margin:6px 0 4px}
 #mvHow{color:var(--soft);font-size:15px;max-width:340px;min-height:40px}
+#mvRec{width:min(88vw,340px)}#mvRec .mk{margin-top:8px}#mvRec input{font-size:22px}
 #mvTime{font-family:var(--serif);font-size:64px;font-variant-numeric:tabular-nums;margin:8px 0 2px}
 #mvBar{width:min(88vw,380px);height:4px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}
 #mvBar i{display:block;height:100%;width:0;background:var(--gold);transition:width .25s linear}
@@ -402,6 +403,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
   <div id="mvPhase"></div>
   <div id="mvName"></div>
   <div id="mvHow"></div>
+  <div id="mvRec"></div>
   <div id="mvTime">0:00</div>
   <div id="mvBar"><i id="mvBarI"></i></div>
   <div id="mvNext"></div>
@@ -1017,16 +1019,16 @@ const coolDown=()=>[W("walk",60,"Cool-down",{note:"Walk slowly around the room."
 function session(code,week){const A=mv().adj,rest=v=>Math.max(20,v+A.rest),rnd=(v,lo=1)=>Math.max(lo,v+A.rounds);
   if(code==="TEST")return{code,name:"Fitness test",kind:"test",phases:[
     W("march",60,"Warm up",{note:"Easy, just get warm."}),W("squat",45,"Warm up",{note:"Slow and easy, about 10."}),RS(30,"pushup","Get ready"),
-    W("pushup",90,"Test 1 of 6",{note:"As many good push-ups as you can in a row. Count them. Stop when your form breaks."}),RS(60,"squat"),
-    W("squat",60,"Test 2 of 6",{note:"As many full squats as you can in 60 seconds. Count them."}),RS(60,"plank"),
-    W("plank",180,"Test 3 of 6",{note:"Hold as long as you can, up to 3 minutes. Note the time on the clock when your hips drop."}),RS(60,"one_leg"),
-    {...W("one_leg",30,"Test 4 of 6",{solo:1,note:"Left leg, EYES CLOSED, chair right beside you. Lift your foot, close your eyes, count the seconds until your foot touches down or you grab the chair, up to 30."}),id:"one_leg"},RS(15,"one_leg"),
-    {...W("one_leg",30,"Test 5 of 6",{solo:1,note:"Right leg, EYES CLOSED, chair right beside you. Lift your foot, close your eyes, count the seconds until your foot touches down or you grab the chair, up to 30."}),id:"one_leg"},RS(45,"burpee_pu"),
+    W("pushup",90,"Test 1 of 6",{note:"As many good push-ups as you can in a row. Count them. Stop when your form breaks."}),{...RS(60,"squat"),rec:["push"]},
+    W("squat",60,"Test 2 of 6",{note:"As many full squats as you can in 60 seconds. Count them."}),{...RS(60,"plank"),rec:["squat60"]},
+    W("plank",180,"Test 3 of 6",{note:"Hold as long as you can, up to 3 minutes. Note the time on the clock when your hips drop."}),{...RS(60,"one_leg"),rec:["plank"]},
+    {...W("one_leg",30,"Test 4 of 6",{solo:1,note:"Left leg, EYES CLOSED, chair right beside you. Lift your foot, close your eyes, count the seconds until your foot touches down or you grab the chair, up to 30."}),id:"one_leg"},{...RS(20,"one_leg"),rec:["legL"]},
+    {...W("one_leg",30,"Test 5 of 6",{solo:1,note:"Right leg, EYES CLOSED, chair right beside you. Lift your foot, close your eyes, count the seconds until your foot touches down or you grab the chair, up to 30."}),id:"one_leg"},{...RS(45,"burpee_pu"),rec:["legR"]},
     W("burpee_pu",120,"Test 6 of 6",{note:"As many as you can in 2 minutes, good form. Count them."}),
     W("pulse",15,"Pulse right away",{solo:1,note:"Right now: two fingers on the side of your neck, under the jaw. Count the beats until the bell. Remember the number."}),
-    W("pulse",45,"Rest",{solo:1,note:"Stand or walk slowly. In 45 seconds, count your pulse again."}),
+    W("pulse",45,"Rest",{solo:1,rec:["p1","burpee"],note:"Stand or walk slowly. In 45 seconds, count your pulse again."}),
     W("pulse",15,"Pulse after 1 minute",{solo:1,note:"Count the beats again until the bell. Remember this number too."}),
-    W("breathe",60,"Done",{note:"Breathe. Then enter your numbers."})]};
+    W("breathe",60,"Done",{rec:["p2"],note:"Breathe. You can check all your numbers at the end."})]};
   if(code==="AR")return{code,name:"Easy walk (active recovery)",kind:"walk",phases:[W("walk",45*60,"Active recovery",{note:"40 to 60 minutes, easy to moderate. Keep going past the bell if you like."})]};
   if(code[0]==="B"){const n=+code[1],dw=DWU[n-1],rounds=rnd([2,3,3][week]||3);
     return{code,name:`Max dynamic warm-up #${n}`,kind:"strength",phases:[W("march",60,"Get warm"),...circuit(dw,Math.min(rounds,3),40,rest([60,50,40][week]||40),"Warm-up workout","6 to 8 reps at your own pace, smooth and controlled."),...coolDown()]}}
@@ -1120,8 +1122,8 @@ function markLine(a,first){const drop=a.p1!=null&&a.p2!=null?(a.p1-a.p2)*4:null;
   const p=[`${a.push??"–"} push-ups`,`${a.squat60??a.stand??"–"} squats`,`plank ${a.plank??"–"} s`,`balance ${Math.min(a.legL??0,a.legR??0)} s`,`${a.burpee??"–"} burpees`];
   if(drop!=null)p.push(`pulse drop ${drop}/min`);
   return p.join(" · ")+(first&&first!==a?` (first test: ${first.push??"–"} push-ups, ${first.burpee??"–"} burpees)`:"")}
-function testForm(){
-  $("sheetBody").innerHTML=`<h2>Your test numbers</h2>${MK.map(([k,l])=>`<div class="mk"><span>${l}</span><input type="number" inputmode="decimal" id="mk_${k}"></div>`).join("")}
+function testForm(pre){pre=pre&&typeof pre==="object"&&!(pre instanceof Event)?pre:{};
+  $("sheetBody").innerHTML=`<h2>Your test numbers</h2><p class="note" style="text-align:center;margin-top:-6px">Check them, fill any gaps, then Save.</p>${MK.map(([k,l])=>`<div class="mk"><span>${l}</span><input type="number" inputmode="decimal" id="mk_${k}" value="${pre[k]??""}"></div>`).join("")}
   <button class="btn gold" id="mkSave">Save</button><button class="btn ghost" data-close>Later</button>`;
   $("sheet").dataset.kind="markers";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
   $("mkSave").onclick=()=>{const r={t:Date.now()};let any=false;MK.forEach(([k])=>{const v=$("mk_"+k).value;if(v!==""){r[k]=+v;any=true}});
@@ -1158,7 +1160,7 @@ function say(t){try{if(!("speechSynthesis" in window)||!t)return;speechSynthesis
 
 /* the player */
 const M={on:false};let mTick=null,mBooked=[];
-function saveMove(){try{if(M.on)localStorage.setItem(MRUN,JSON.stringify({s:M.s,i:M.i,end:M.end,paused:M.paused,left:M.left,logId:M.logId,said:[...M.said]}));else localStorage.removeItem(MRUN)}catch(e){}}
+function saveMove(){try{if(M.on)localStorage.setItem(MRUN,JSON.stringify({s:M.s,i:M.i,end:M.end,paused:M.paused,left:M.left,logId:M.logId,said:[...M.said],rec:M.rec||{}}));else localStorage.removeItem(MRUN)}catch(e){}}
 // The session is written to the log at the start and kept up to date, so it is never lost.
 function logMove(full){const L=mv().log;let e=L.find(l=>l.id===M.logId);
   const done=M.s.phases.slice(0,M.i).reduce((a,p)=>a+p.sec,0)+(M.s.phases[M.i]?M.s.phases[M.i].sec-(M.paused?M.left:Math.max(0,(M.end-Date.now())/1000)):0);
@@ -1172,12 +1174,16 @@ function showPhase(quiet){const p=M.s.phases[M.i],isRest=p.id==="rest",mid=isRes
   $("mvPhase").textContent=p.part;$("mvName").textContent=isRest?(p.part==="Get ready"?"Get ready":"Rest"):m.n;
   $("mvHow").textContent=isRest?`Next: ${m.n}`:(p.solo?p.note:p.note?`${m.h} ${p.note}`:m.h);
   $("mvMedia").innerHTML=figBox(mid,isRest?"dim":"");figStart();
+  M.rec=M.rec||{};const rb=$("mvRec");
+  if(p.rec){if(rb.dataset.i!==String(M.i)){rb.dataset.i=M.i;rb.innerHTML=p.rec.map(k=>`<div class="mk"><span>${(MK.find(x=>x[0]===k)||[k,k])[1]}</span><input type="number" inputmode="decimal" data-k="${k}" value="${M.rec[k]??""}"></div>`).join("");
+    rb.querySelectorAll("input").forEach(el=>el.oninput=()=>{const v=el.value;if(v==="")delete M.rec[el.dataset.k];else M.rec[el.dataset.k]=+v;saveMove()})}}
+  else{rb.innerHTML="";rb.dataset.i=""}
   const nx=M.s.phases[M.i+1];$("mvNext").textContent=nx?`Then: ${nx.id==="rest"?"rest":MV[nx.id].n}`:"Last one";
   if(!quiet){if(isRest){bell("wood",1,true);say(`${p.part==="Get ready"?"Get ready":"Rest"}. Next, ${m.n}.`)}
     else{bell("wood",2,true);const pv=M.s.phases[M.i-1];say(pv&&pv.id==="rest"&&pv.nextId===mid?"Go":p.hard?`Hard. ${m.n}`:m.n)}}
 }
 function startMove(s){audio();say(" ");
-  Object.assign(M,{on:true,s,i:0,end:Date.now()+s.phases[0].sec*1000,paused:false,left:0,logId:uid(),said:new Set()});
+  Object.assign(M,{on:true,s,i:0,end:Date.now()+s.phases[0].sec*1000,paused:false,left:0,logId:uid(),said:new Set(),rec:{}});
   $("mover").classList.add("on");$("mvPause").textContent="Pause";bell("copper",1);showPhase(false);holdScreen();keepAwake(true);
   logMove(false);saveMove();bookWalk();clearInterval(mTick);mTick=setInterval(mvTickFn,250);mvTickFn()}
 function mvTickFn(){if(!M.on)return;const now=Date.now();
@@ -1192,8 +1198,8 @@ function mvTickFn(){if(!M.on)return;const now=Date.now();
 function endMove(full,ring){clearInterval(mTick);cancelBooked();
   const e=logMove(full);if(full&&ring){bell("copper",2);say("Well done.")}
   M.on=false;saveMove();releaseScreen();setTimeout(()=>{if(!M.on&&!R.on)keepAwake(false)},15000);
-  $("mover").classList.remove("on");$("mvMedia").innerHTML="";mvPick=null;
-  if(M.s.kind==="test"){show("move");testForm();return}
+  $("mover").classList.remove("on");$("mvMedia").innerHTML="";$("mvRec").innerHTML="";$("mvRec").dataset.i="";mvPick=null;
+  if(M.s.kind==="test"){show("move");testForm(M.rec);return}
   $("doneH").textContent=full?"Well done":"Saved";
   $("doneP").textContent=`${e.name} · ${fmt(e.sec)} · ${daysThisWeek()} of 5 days this week`;
   $("done").classList.add("on");pendingFb=e;
