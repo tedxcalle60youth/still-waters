@@ -1,6 +1,6 @@
 // Restore (formerly Still Waters) offline cache. It stores the app's own files on the phone so it works with no signal.
 // Only the app's own files are handled here; the optional weather request is never cached or logged.
-const CACHE="still-waters-v15";
+const CACHE="still-waters-v16";
 const FILES=["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png",
   ...["march","one_leg","plank","burpee","pushup","squat","lunge_twist","superman","lateral_lunge"].map(m=>`./clips/${m}.mp4`)];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
