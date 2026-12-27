@@ -214,7 +214,12 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
 #mover{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;background:#070b16;padding:calc(var(--top) + 14px) 20px calc(var(--bot) + 18px);text-align:center}
 #mover.on{display:flex}
 #mvMedia{width:min(88vw,380px);aspect-ratio:4/3;border-radius:22px;overflow:hidden;background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center;margin-bottom:14px}
-#mvMedia video{width:100%;height:100%;object-fit:cover}
+#mvMedia video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
+.clip.dim{opacity:.45}
+.figrow{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.seg{display:flex;gap:8px;margin-top:10px}.seg button,.chips button{flex:1;padding:12px 6px;border-radius:14px;border:1px solid var(--line);background:none;color:var(--soft);font:inherit;font-size:14px}
+.seg button.on,.chips button.on{background:linear-gradient(145deg,#e6b980,#c08043);color:#1b1206;border-color:transparent}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chips button{flex:0 0 calc(33.3% - 6px)}
 #mvMedia .ph{color:var(--faint);font-size:14px;padding:20px}
 #mvMedia .ph svg{width:70px;height:70px;fill:none;stroke:var(--gold);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;display:block;margin:0 auto 10px;animation:breathe 2.4s ease-in-out infinite}
 @keyframes breathe{50%{transform:scale(1.08)}}
@@ -328,25 +333,24 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
 <section class="view" id="v-move">
   <div class="bar"><button class="ib" data-go="home"><svg viewBox="0 0 24 24"><path d="M15 18 9 12l6-6"/></svg></button><div class="ttl">Movement</div><span class="ib"></span></div>
   <div class="wrap">
-    <div class="card" style="margin-top:18px">
+    <p class="muted small" id="mvWhere" style="text-align:center;margin:14px 0 0"></p>
+    <div class="card" style="margin-top:10px">
       <span class="muted small" id="mvTodayLbl">Today</span>
-      <div class="big" id="mvTodayName" style="margin-top:4px">Strength</div>
+      <div class="big" id="mvTodayName" style="margin-top:4px"></div>
       <p class="muted small" id="mvTodaySub" style="margin:6px 0 0"></p>
-      <button class="btn" id="mvGo" style="background:var(--gold);color:#1a1206;font-weight:600">Press play</button>
-      <button class="btn ghost" id="mvOther">Do the other session instead</button>
+      <div class="figrow" id="mvTodayFigs"></div>
+      <button class="btn gold" id="mvGo">Press play</button>
+      <button class="btn ghost" id="mvOther">Choose another session</button>
     </div>
-    <div class="card">
-      <div class="row2"><span class="muted small">This week</span><span class="muted small" id="mvLevel"></span></div>
-      <h3 id="mvWeek" style="margin-top:4px"></h3>
-      <p class="note" style="margin-top:8px">Targets: strength 3 times a week, about 150 minutes of easy cardio (talking pace). Strength adds a Tabata block after a week with 3 sessions.</p>
+    <div class="card" id="mvPlanBtn" style="cursor:pointer">
+      <div class="row2"><span class="muted small">Your plan</span><span class="muted small" id="mvLevel"></span></div>
+      <h3 style="margin-top:4px">See the whole week</h3>
+      <div id="mvAdj"></div>
     </div>
-    <div class="card" id="mvCheckCard" style="cursor:pointer">
-      <div class="row2"><span class="muted small">4-week check</span><span class="muted small" id="mvCheckDue"></span></div>
-      <h3 id="mvCheckLine" style="margin-top:4px">Your first check</h3>
+    <div class="card" id="mvTestCard" style="cursor:pointer">
+      <div class="row2"><span class="muted small">Your test</span><span class="muted small">Enter numbers</span></div>
+      <h3 id="mvTestLine" style="margin-top:4px">Not done yet</h3>
     </div>
-    <div class="lbl">Your clips</div>
-    <div class="card" id="mvClips" style="padding-top:6px;padding-bottom:6px"></div>
-    <p class="note" style="margin:10px 4px">Film each move once, about 10 seconds, or choose a video from Photos. Clips stay only in this app on this phone. They are never uploaded, and the backup file does not include them.</p>
     <div class="lbl">Recent</div>
     <div class="card" id="mvLog" style="padding-top:6px;padding-bottom:6px"></div>
   </div>
@@ -926,174 +930,267 @@ $("importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;
 // closing the sheet from other sheets (quotes)
 document.addEventListener("click",e=>{if(e.target.closest("#sheet [data-close]")&&$("sheet").dataset.kind==="quotes"){$("sheet").classList.remove("on");$("sheetBg").classList.remove("on")}});
 
-/* ---------- Movement (Restore) ---------- */
-// Hit-play sessions: each move shows your own clip (kept only on this phone), says its name out loud and runs its timer.
-// Moves are common bodyweight and animal-style moves, gentle on the joints. Change them here.
-const MOVES={
-  march:{n:"March in place",h:"Lift your knees, swing your arms, breathe easy."},
-  arms:{n:"Arm circles",h:"Big slow circles, forward, then back."},
-  hips:{n:"Hip circles",h:"Hands on hips. Slow circles, both ways."},
-  hinge:{n:"Hip hinge",h:"Soft knees, push your hips back with a flat back, then stand tall."},
-  catcow:{n:"Cat and cow",h:"On hands and knees. Round your back, then let it sag gently."},
-  easysquat:{n:"Easy squats",h:"Small, easy squats to wake up the knees and hips."},
-  chair:{n:"Chair squat",h:"Sit down to a chair and stand up again, hands off your knees."},
-  pushup:{n:"Counter push-up",h:"Hands on a counter or wall, body straight, chest to your hands."},
-  bear:{n:"Bear crawl",h:"Hands and feet, knees just off the floor. Crawl forward and back, or hold still."},
-  bridge:{n:"Glute bridge",h:"On your back, knees bent. Squeeze and lift your hips, lower slowly."},
-  crab:{n:"Crab reach",h:"Sit, hands behind you. Lift your hips and reach one arm over. Switch sides."},
-  birddog:{n:"Bird dog",h:"On hands and knees. Reach the opposite arm and leg long. Switch sides."},
-  child:{n:"Child's pose",h:"Knees wide, sit back toward your heels, arms long. Breathe."},
-  breathe:{n:"Slow breathing",h:"In through the nose for four, out for six."},
-  hamstring:{n:"Hamstring stretch",h:"One heel forward, hinge at the hips, gentle stretch. Switch halfway."},
-  walk:{n:"Easy walk",h:"Talking pace: you could talk, but not sing."}
-};
-const WARM=["march","arms","hips","hinge","catcow","easysquat"],MAIN=["chair","pushup","bear","bridge","crab","birddog"],COOL=["child","breathe","hamstring"];
-const WALK_MIN=30,ON=20,OFF=10,BLOCK_REST=60;
-// Strength is Tabata: each block is 8 rounds of 20 s hard work and 10 s rest (4 minutes), two moves taking turns.
-const BLOCKS=[["chair","pushup"],["bear","bridge"],["crab","birddog"],["chair","bear"]];
-const MRUN="restore.move.run";
-function mv(){if(!S.move||!Array.isArray(S.move.log))S.move={log:[],level:{blocks:3,week:""},markers:[]};if(!S.move.markers)S.move.markers=[];if(!S.move.level.blocks)S.move.level.blocks=3;return S.move}
-const monday=(d=new Date())=>{const m=new Date(d);m.setHours(0,0,0,0);m.setDate(m.getDate()-((m.getDay()+6)%7));return m};
-function weekStats(){const from=monday().getTime(),L=mv().log.filter(l=>l.t>=from);
-  return{strength:L.filter(l=>l.kind==="strength"&&l.full).length,cardio:Math.round(L.filter(l=>l.kind==="walk").reduce((a,l)=>a+l.sec,0)/60)}}
-// Each new week: if last week had 3 strength sessions, add a Tabata block (3 -> 4).
-function levelUp(){const M=mv(),thisWk=monday(),wk=dayKey(thisWk);if(M.level.week===wk)return;
-  if(M.level.week){const ps=new Date(thisWk);ps.setDate(ps.getDate()-7);
-    const n=M.log.filter(l=>l.kind==="strength"&&l.full&&l.t>=ps.getTime()&&l.t<thisWk.getTime()).length;
-    if(n>=3&&M.level.blocks<BLOCKS.length)M.level.blocks++}
-  M.level.week=wk;save()}
-function buildSession(kind){
-  if(kind==="walk")return{kind,name:`Easy walk · ${WALK_MIN} min`,phases:[{id:"walk",sec:WALK_MIN*60,part:"Cardio"}]};
-  const L=mv().level,ph=[];
-  WARM.forEach(id=>ph.push({id,sec:30,part:"Warm-up"}));
-  for(let b=0;b<L.blocks;b++){const pair=BLOCKS[b];
-    for(let r=0;r<8;r++){const id=pair[r%2];ph.push({id,sec:ON,part:`Tabata ${b+1} of ${L.blocks} · round ${r+1} of 8`,work:true});
-      if(r<7)ph.push({id:"rest",sec:OFF,part:"Rest",nextId:pair[(r+1)%2]})}
-    if(b<L.blocks-1)ph.push({id:"rest",sec:BLOCK_REST,part:"Breathe",nextId:BLOCKS[b+1][0]})}
-  COOL.forEach(id=>ph.push({id,sec:40,part:"Cool-down",cool:true}));
-  return{kind,name:"Strength",phases:ph};
-}
-const sessSec=s=>s.phases.reduce((a,p)=>a+p.sec,0);
-function todaysKind(){const d=new Date().getDay(),w=weekStats();
-  if(d===1||d===3||d===5)return"strength";if(d===2||d===4)return"walk";
-  return w.strength<3?"strength":"walk"}
-function doneToday(){const k=dayKey();return mv().log.find(l=>l.full&&dayKey(new Date(l.t))===k)}
-let mvPick=null;
+/* ---------- Demonstrations: short clips of real people, stored with the app so they play with no signal ---------- */
+// Sources (all free to use in an app): US Marine Corps fitness videos (public domain),
+// Pexels (Pexels licence). Moves without a clip yet show their name and the spoken cue.
+// The chair stand uses the squat clip: it is the same motion, down to a chair.
+const CLIPS={march:"march",chair:"squat",one_leg:"one_leg",pushup:"pushup",squat:"squat",lunge_twist:"lunge_twist",superman:"superman",lateral_lunge:"lateral_lunge"};
+const PH='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>';
+function figBox(move,cls=""){
+  if(CLIPS[move])return`<video class="clip ${cls}" src="clips/${CLIPS[move]}.mp4" autoplay muted loop playsinline preload="auto" disablepictureinpicture aria-label="How to do it"></video>`;
+  return`<div class="ph">${PH}<div>${MV[move]?esc(MV[move].n):""}</div></div>`}
+function figStart(){document.querySelectorAll("video.clip").forEach(v=>{v.muted=true;if(v.paused){const p=v.play();if(p&&p.catch)p.catch(()=>{})}})}
 
-/* clips: kept in this phone's own database (IndexedDB), never uploaded */
-let clipDbP=null;
-function cdb(){return clipDbP||(clipDbP=new Promise((ok,no)=>{const r=indexedDB.open("restore-clips",1);r.onupgradeneeded=()=>r.result.createObjectStore("clips");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))}
-async function clipTx(mode,fn){const db=await cdb();return new Promise((ok,no)=>{const t=db.transaction("clips",mode),st=t.objectStore("clips");const r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})}
-const clipPut=(id,b)=>clipTx("readwrite",st=>st.put(b,id)),clipDel=id=>clipTx("readwrite",st=>st.delete(id)),clipKeys=()=>clipTx("readonly",st=>st.getAllKeys()),clipGet=id=>clipTx("readonly",st=>st.get(id));
-async function drawClips(){
-  let have=[];try{have=await clipKeys()||[]}catch(e){}
-  const ids=[...MAIN,...WARM,...COOL];
-  $("mvClips").innerHTML=ids.map(id=>`<div class="mv"><div class="nm">${esc(MOVES[id].n)}<div>${have.includes(id)?"Your clip is saved":"No clip yet"}</div></div>
-    <label>${have.includes(id)?"Replace":"Add clip"}<input type="file" accept="video/*" data-clip="${id}" hidden></label>${have.includes(id)?`<button data-clipview="${id}">Play</button>`:""}</div>`).join("");
+/* ---------- Movement (Restore) ---------- */
+// The program follows the order of Peter's own Max Workouts book: a starting test, Max's 3-week getting-started
+// cycle (his dynamic warm-ups as the workout, easy walks for active recovery), then Level I, then the test again.
+// Bodyweight versions only (no equipment). Max's own text and pictures are not used here; cues are our own words.
+// Peter's week: 5 days on, Thursday and Sunday off.
+const MV={
+  squat:{n:"Air squats",h:"Feet shoulder-width, sit back and down, chest up, stand tall.",j:["knee","hip"],e:"chair"},
+  chair:{n:"Chair sit-to-stand",h:"Chair behind you, arms crossed on your chest. Sit back and down like this squat until you touch the chair, then stand all the way up.",j:[]},
+  oh_squat:{n:"Overhead squats",h:"Arms straight overhead (hold a towel wide), squat down, stand tall.",j:["knee","shoulder"],e:"squat"},
+  squat_jump:{n:"Squat jumps",h:"Squat down, jump up, land softly into the next squat.",j:["knee","ankle"],e:"squat"},
+  squat_reach:{n:"Squat to reach",h:"Squat down, then drive up and reach both arms high.",j:["knee"],e:"chair"},
+  sots:{n:"Deep squat press",h:"Stay low in the squat and press your arms overhead, then back to your shoulders.",j:["knee","shoulder"],e:"squat"},
+  lunge_twist:{n:"Lunge, reach and twist",h:"Step forward into a lunge and reach one arm high. Next step, lunge and turn your chest toward the front leg. Switch legs each step, like the video.",j:["knee"],e:"back_lunge"},
+  back_lunge:{n:"Backward lunges",h:"Step back into a lunge, back knee toward the floor, push back up. Switch legs.",j:["knee"],e:"chair"},
+  oh_reverse_lunge:{n:"Overhead backward lunge and twist",h:"Arms overhead, step back into a lunge and twist over the front leg.",j:["knee","shoulder"],e:"back_lunge"},
+  lateral_lunge:{n:"Side lunge",h:"Step wide to one side, sit back into that hip, other leg straight, push back up. Switch sides.",j:["knee","hip"],e:"step_jacks"},
+  oh_lateral_lunge:{n:"Overhead side lunges",h:"Arms overhead, step wide and sit into one hip. Switch sides.",j:["knee","hip","shoulder"],e:"lateral_lunge"},
+  rdl:{n:"Hip hinge (Romanian deadlift)",h:"Soft knees, push your hips back with a flat back, then squeeze up tall.",j:["back"],e:"birddog"},
+  push_press:{n:"Dip and press",h:"Hands at your shoulders, small knee dip, drive up and press overhead.",j:["shoulder"],e:"squat"},
+  pushup:{n:"Push-ups",h:"Body straight from head to heels, chest to the floor, push up. Knees down if you need to.",j:["shoulder","wrist"],e:"counterpush"},
+  counterpush:{n:"Counter push-ups",h:"Hands on a counter, body straight, chest to the edge, push away.",j:[]},
+  pushup_twist:{n:"Push-up with a twist",h:"One push-up, then turn and reach one arm to the sky. Switch sides.",j:["shoulder","wrist"],e:"counterpush"},
+  pike:{n:"Pike push-ups",h:"Hips high in an upside-down V, bend your elbows to bring your head toward the floor.",j:["shoulder","wrist"],e:"counterpush"},
+  superman:{n:"Superman",h:"Lie face down, arms reaching forward. Lift your arms, chest and legs a little off the floor, then lower. One leg at a time is fine, as he does.",j:["back"],e:"birddog"},
+  birddog:{n:"Bird dog",h:"On hands and knees, reach the opposite arm and leg long. Switch sides.",j:[]},
+  burpee:{n:"Burpees (no push-up)",h:"Squat, hands down, jump your feet back, jump them in, stand and reach up.",j:["knee","wrist","back"],e:"burpee_step"},
+  burpee_step:{n:"Step-back burpees",h:"Squat, hands down, step back one foot at a time, step in, stand up.",j:["wrist"],e:"squat"},
+  plank_reach:{n:"Plank reach under and twist",h:"In a high plank, reach one arm under and through, then open it to the sky. Switch.",j:["shoulder","wrist"],e:"birddog"},
+  side_plank:{n:"Side plank",h:"On one hand or elbow, body in a straight line, lift your hips. Switch halfway.",j:["shoulder","wrist"],e:"birddog"},
+  over_under:{n:"Over and under",h:"Step high over an imaginary fence, then squat low and duck under it.",j:["knee","hip"],e:"march"},
+  march:{n:"March in place",h:"Go slower than the video: an easy march, not a run. Lift your knees, swing your arms.",j:[]},
+  jog:{n:"Jog in place",h:"Light and quick on the balls of your feet.",j:["knee","ankle"],e:"march"},
+  high_knees:{n:"High knees",h:"Run in place, knees up to hip height, arms pumping.",j:["knee","hip"],e:"march"},
+  jacks:{n:"Jumping jacks",h:"Jump feet wide and arms up, jump back in.",j:["knee","ankle"],e:"step_jacks"},
+  step_jacks:{n:"Step jacks",h:"Step one foot out as your arms go up, step back in. Switch sides.",j:[]},
+  climbers:{n:"Mountain climbers",h:"In a high plank, drive one knee to your chest, then the other, quickly.",j:["wrist","shoulder","hip"],e:"march"},
+  walk:{n:"Brisk walk",h:"Easy to moderate: you can talk, but not sing.",j:[]},
+  one_leg:{n:"One-leg stand",h:"Stand near a chair. Lift one foot; resting it on the other leg like him is fine. Eyes on a point ahead, arms wherever help.",j:[]},
+  floor_rise:{n:"Sit to the floor and stand",h:"Lower yourself to sit on the floor, then stand up, using as little support as you can.",j:[]},
+  breathe:{n:"Slow breathing",h:"Sit tall. In through the nose for four, out for six.",j:[]},
+  hamstring:{n:"Hamstring stretch",h:"One heel forward, hinge at the hips, gentle stretch. Switch halfway.",j:[]}
+};
+const JOINTS=[["knee","Knee"],["shoulder","Shoulder"],["back","Back"],["hip","Hip"],["wrist","Wrist"],["ankle","Ankle"]];
+// Max's dynamic warm-ups, bodyweight (a towel stands in for his stick)
+const DWU=[["squat","pushup","lunge_twist","superman","lateral_lunge"],
+           ["rdl","pushup_twist","squat_reach","oh_lateral_lunge","push_press","oh_reverse_lunge"],
+           ["oh_squat","oh_reverse_lunge","squat_reach","sots","over_under"]];
+const CYCLES=[{key:"B",name:"Getting started",about:"Max's getting-started cycle: his dynamic warm-ups are the workout, with easy walks for recovery."},
+              {key:"L1",name:"Level I",about:"Max's Level I workouts A, B and C, bodyweight versions, with interval cardio on Tuesdays."}];
+const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const MRUN="restore.move.run";
+function mv(){const d={log:[],tests:[],fb:[],adj:{rest:0,rounds:0},pain:{},cycle:0,cycleStart:"",markers:[]};
+  if(!S.move||!Array.isArray(S.move.log))S.move=d;for(const k in d)if(S.move[k]===undefined)S.move[k]=d[k];return S.move}
+const dayStart=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x};
+const monday=(d=new Date())=>{const m=dayStart(d);m.setDate(m.getDate()-((m.getDay()+6)%7));return m};
+const nextMonday=d=>{const m=dayStart(d);m.setDate(m.getDate()+((8-m.getDay())%7||7));return m};
+// Where Peter is in the program today
+function where(now=new Date()){const M=mv();if(!M.cycleStart)return{state:"test"};
+  const cs=new Date(M.cycleStart+"T00:00:00");if(dayStart(now)<cs)return{state:"before",starts:cs,cycle:M.cycle};
+  const wk=Math.floor((dayStart(now)-cs)/(7*864e5));
+  return{state:"on",cycle:M.cycle,week:wk%3,weeks:wk,round:Math.floor(wk/3)+1};
 }
-$("mvClips").addEventListener("change",async e=>{const id=e.target.dataset.clip,f=e.target.files&&e.target.files[0];if(!id||!f)return;
-  if(f.size>150e6){alert("That video is very large. Please trim it to about 10 seconds.");return}
-  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();await clipPut(id,f);drawClips()}catch(err){alert("The clip could not be saved on this phone (storage may be full).")}});
-$("mvClips").addEventListener("click",async e=>{const b=e.target.closest("[data-clipview]");if(!b)return;const blob=await clipGet(b.dataset.clipview);if(!blob)return;
-  const url=URL.createObjectURL(blob);$("sheetBody").innerHTML=`<h2>${esc(MOVES[b.dataset.clipview].n)}</h2><video src="${url}" autoplay loop muted playsinline style="width:100%;border-radius:16px"></video><button class="btn warn" id="clipRm" data-id="${b.dataset.clipview}">Remove this clip</button><button class="btn gold" data-close>Done</button>`;
-  $("sheet").dataset.kind="clip";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
-  $("clipRm").onclick=async()=>{if(confirm("Remove this clip?")){await clipDel($("clipRm").dataset.id);$("sheet").classList.remove("on");$("sheetBg").classList.remove("on");drawClips()}}});
+function activePains(){const M=mv(),now=Date.now(),o=[];for(const j in M.pain){const r=(M.pain[j]||[]).filter(t=>now-t<14*864e5);if(r.length)o.push([j,r.length])}return o}
+function swapFor(id){const pains=activePains().map(p=>p[0]);let m=id,g=0;while(g++<4&&MV[m]&&MV[m].e&&MV[m].j.some(j=>pains.includes(j)))m=MV[m].e;return m}
+const W=(id,sec,part,extra={})=>({id:swapFor(id),orig:id,sec,part,...extra});
+const RS=(sec,next,part="Rest")=>({id:"rest",sec,part,nextId:swapFor(next)});
+function circuit(moves,rounds,work,rest,label,note){const ph=[];
+  for(let r=0;r<rounds;r++){moves.forEach((m,i)=>ph.push(W(m,work,`${label} · round ${r+1} of ${rounds}`,{note})));if(r<rounds-1)ph.push(RS(rest,moves[0],"Rest between rounds"))}
+  return ph}
+const coolDown=()=>[W("walk",60,"Cool-down",{note:"Walk slowly around the room."}),W("breathe",60,"Cool-down")];
+function session(code,week){const A=mv().adj,rest=v=>Math.max(20,v+A.rest),rnd=(v,lo=1)=>Math.max(lo,v+A.rounds);
+  if(code==="TEST")return{code,name:"Starting test",kind:"test",phases:[
+    W("march",60,"Warm up",{note:"Easy, just get warm."}),W("chair",30,"Test 1 of 4",{note:"Count how many times you stand up in 30 seconds."}),RS(45,"pushup"),
+    W("pushup",60,"Test 2 of 4",{note:"As many good push-ups as you can in a row. Count them. Stop when your form breaks."}),RS(60,"one_leg"),
+    {...W("one_leg",30,"Test 3 of 4",{note:"Left leg. Count the seconds you hold it, up to 30."}),id:"one_leg"},RS(15,"one_leg"),
+    {...W("one_leg",30,"Test 4 of 4",{note:"Right leg. Count the seconds you hold it, up to 30."}),id:"one_leg"},
+    W("breathe",60,"Done",{note:"Breathe. Then enter your numbers."})]};
+  if(code==="AR")return{code,name:"Easy walk (active recovery)",kind:"walk",phases:[W("walk",45*60,"Active recovery",{note:"40 to 60 minutes, easy to moderate. Keep going past the bell if you like."})]};
+  if(code[0]==="B"){const n=+code[1],dw=DWU[n-1],rounds=rnd([2,3,3][week]||3);
+    return{code,name:`Max dynamic warm-up #${n}`,kind:"strength",phases:[W("march",60,"Get warm"),...circuit(dw,Math.min(rounds,3),40,rest([60,50,40][week]||40),"Warm-up workout","6 to 8 reps at your own pace, smooth and controlled."),...coolDown()]}}
+  if(code==="1A"||code==="1B"||code==="1C"){
+    const warm=code==="1A"?DWU[0]:code==="1B"?DWU[1]:DWU[2],wu=warm.map(m=>W(m,30,"Dynamic warm-up",{note:"Light and easy, 6 to 8 reps."}));
+    if(code==="1C"){const rounds=rnd(10,4),c=circuit(["superman","pushup","burpee"],1,40,0,"",null);const ph=[];
+      for(let r=0;r<rounds;r++)["superman","pushup","burpee"].forEach(m=>ph.push(W(m,40,`Workout 1-C · round ${r+1} of ${rounds}`,{note:"Keep moving, no rest. 8 supermans, 10 push-ups, 12 burpees each round if you can."})));
+      return{code,name:"Max workout 1-C",kind:"strength",phases:[...wu,RS(30,"superman","Get ready"),...ph,...coolDown()]}}
+    const mv3=code==="1A"?["squat","pike","superman"]:["pushup","squat_jump","squat","back_lunge"];
+    const note=code==="1A"?"10 to 15 squats, 8 to 10 pike push-ups, 12 to 20 supermans.":"8 push-ups, 8 squat jumps, 8 squats, 8 backward lunges.";
+    const core=code==="1A"?[RS(30,"plank_reach","Optional core"),W("plank_reach",40,"Core",{note:"10 each side."}),W("side_plank",40,"Core",{note:"Switch sides halfway."})]:[];
+    return{code,name:`Max workout ${code}`,kind:"strength",phases:[...wu,RS(30,mv3[0],"Get ready"),...circuit(mv3,rnd(4,2),40,rest([60,50,40][week]||40),`Workout ${code}`,note),...core,...coolDown()]}}
+  if(code.startsWith("C")){// Max interval cardio, no equipment
+    const spec={AA:[30,30,20],BB:[40,40,15],CC:[60,60,10]}[code.slice(1)],hard=["jacks","high_knees","climbers","jog"],ph=[];
+    for(let k=0;k<2;k++)[["march",3],["jog",4],["jog",5],["jacks",7],["high_knees",8],["march",4]].forEach(([m,i])=>ph.push(W(m,30,`Warm-up ${k+1} of 2 · effort ${i} of 10`)));
+    const rounds=Math.max(6,spec[2]+A.rounds*2);
+    for(let r=0;r<rounds;r++){ph.push(W(hard[r%hard.length],spec[0],`Round ${r+1} of ${rounds} · hard, 8 of 10`,{hard:1}));ph.push(W("march",spec[1],`Round ${r+1} of ${rounds} · easy, 3 of 10`))}
+    ph.push(W("walk",180,"Warm down",{note:"Walk until your breathing settles."}));
+    return{code,name:`Max interval cardio ${code.slice(1)}`,kind:"cardio",phases:ph}}
+  return null;
+}
+// The week: Mon, Wed, Fri strength; Tue cardio or easy walk; Sat easy walk; Thu and Sun off.
+function codeFor(cycle,week,dow){const c=CYCLES[cycle]||CYCLES[CYCLES.length-1];
+  if(dow===0||dow===4)return null;if(dow===6)return"AR";
+  if(c.key==="B")return dow===2?"AR":`B${week+1}`;
+  return dow===1?"1A":dow===3?"1B":dow===5?"1C":["CAA","CCC","CBB"][week]||"CAA"}
+function todayPlan(now=new Date()){const w=where(now);
+  if(w.state==="test"||w.state==="retest")return{w,s:session("TEST",0)};
+  if(w.state==="before")return{w,s:null};
+  const code=codeFor(w.cycle,w.week,now.getDay());return{w,s:code?session(code,w.week):null}}
+const wkLbl=w=>`${CYCLES[w.cycle].name} · week ${w.week+1} of 3${w.round>1?` · time ${w.round} through`:""}`;
+const sessSec=s=>s.phases.reduce((a,p)=>a+p.sec,0);
+function doneToday(){const k=dayKey();return mv().log.find(l=>l.full&&dayKey(new Date(l.t))===k)}
+function daysThisWeek(){const from=monday().getTime();return new Set(mv().log.filter(l=>l.full&&l.t>=from).map(l=>dayKey(new Date(l.t)))).size}
 
 /* home */
-function renderMoveHome(){levelUp();const w=weekStats(),k=todaysKind(),d=doneToday();
-  $("doorMove").textContent=d?`Done today · ${d.name}`:`Today: ${k==="walk"?`Easy walk · ${WALK_MIN} min`:`Strength · ${Math.round(sessSec(buildSession("strength"))/60)} min`} · press play`;
-  $("moveLine").textContent=`Strength ${w.strength} of 3 · cardio ${w.cardio} of 150 min`;
-  const last=mv().markers[0];$("moveWk").textContent=!last||Date.now()-last.t>28*864e5?"4-week check due":"";
+function renderMoveHome(){const {w,s}=todayPlan(),d=doneToday();
+  $("doorMove").textContent=d?`Done today · ${d.name}`:s?`Today: ${s.name} · ${Math.round(sessSec(s)/60)} min`:w.state==="before"?`Week 1 starts ${w.starts.toLocaleDateString(undefined,{weekday:"long"})}`:"Rest day";
+  $("moveLine").textContent=`${daysThisWeek()} of 5 days this week`;
+  $("moveWk").textContent=w.state==="on"?wkLbl(w):w.state==="test"?"Starting test first":w.state==="retest"?"Test due":"";
 }
 $("moveCard").onclick=()=>show("move");
 $("doorBasics").onclick=()=>{$("sheetBody").innerHTML=`<h2>Daily basics</h2><p class="note" style="text-align:center">Coming next, after Movement is working for you: water, protein at each meal, vegetables. A few taps a day, never a food log. Vitamins only after a blood test with your doctor.</p><button class="btn gold" data-close>Close</button>`;
   $("sheet").dataset.kind="basics";$("sheet").classList.add("on");$("sheetBg").classList.add("on")};
 
 /* Movement screen */
-function renderMove(){levelUp();const k=mvPick||todaysKind(),s=buildSession(k),w=weekStats(),L=mv().level,d=doneToday();
-  $("mvTodayLbl").textContent=d?`Done today: ${d.name}. Another is fine.`:mvPick?"Instead":"Today";
-  $("mvTodayName").textContent=k==="walk"?"Easy walk":"Strength";
-  $("mvTodaySub").textContent=k==="walk"?`${WALK_MIN} minutes at talking pace. A bell at halfway (turn around if you walked out) and at the end.`
-    :`${Math.round(sessSec(s)/60)} min: warm-up, ${L.blocks} Tabata blocks (20 s hard, 10 s rest, 8 rounds), cool-down. Work hard, keep good form.`;
-  $("mvOther").textContent=k==="walk"?"Do strength instead":"Do the easy walk instead";
-  $("mvWeek").textContent=`Strength ${w.strength} of 3 · cardio ${w.cardio} of 150 min`;
-  $("mvLevel").textContent=`Level: ${L.blocks} Tabata blocks`;
-  const m=mv().markers,last=m[0],due=!last||Date.now()-last.t>28*864e5;
-  $("mvCheckDue").textContent=due?"Due now · 5 min":`Next ${new Date(last.t+28*864e5).toLocaleDateString(undefined,{month:"short",day:"numeric"})}`;
-  $("mvCheckLine").textContent=last?markLine(last,m[m.length-1]):"Your first check";
-  $("mvLog").innerHTML=mv().log.slice(0,12).map(l=>`<div class="night"><span style="flex:1">${esc(l.name)}${l.full?"":" (part)"}</span><span class="muted">${new Date(l.t).toLocaleDateString(undefined,{month:"short",day:"numeric"})}</span><span class="h" style="width:64px">${fmt(l.sec)}</span></div>`).join("")||`<p class="muted small" style="padding:10px 0">Your sessions will show here.</p>`;
-  drawClips();
+let mvPick=null;
+function renderMove(){const {w,s:today}=todayPlan(),M=mv(),d=doneToday(),s=mvPick||today;
+  $("mvWhere").textContent=w.state==="on"?wkLbl(w):w.state==="test"?"Start here":w.state==="retest"?`${CYCLES[w.cycle].name} done: test again`:"Ready";
+  $("mvTodayLbl").textContent=d&&!mvPick?`Done today: ${d.name}.`:mvPick?"You chose":w.state==="test"?"Your starting test":"Today";
+  if(s){$("mvTodayName").textContent=s.name;
+    const moves=[...new Set(s.phases.filter(p=>p.id!=="rest").map(p=>p.id))];
+    $("mvTodaySub").textContent=`${Math.round(sessSec(s)/60)} min · ${moves.map(m=>MV[m].n).join(", ")}`;
+    $("mvGo").hidden=false}
+  else{$("mvTodayName").textContent=w.state==="before"?`Week 1 starts ${w.starts.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})}`:"Rest day";
+    $("mvTodaySub").textContent=w.state==="before"?"Your test is saved. The easy walk is a good choice until then.":"Thursday and Sunday are your days off. An easy walk is always fine.";$("mvTodayFigs").innerHTML="";$("mvGo").hidden=true}
+  $("mvOther").textContent=s?"Choose another session":"Do an easy walk or another session";
+  const pains=activePains(),notes=[];
+  if(M.adj.rest)notes.push(`Rest between rounds ${M.adj.rest>0?"+":""}${M.adj.rest} s, from your feedback.`);
+  if(M.adj.rounds)notes.push(`${M.adj.rounds>0?"+":""}${M.adj.rounds} round${Math.abs(M.adj.rounds)>1?"s":""}, from your feedback.`);
+  pains.forEach(([j,n])=>notes.push(`${JOINTS.find(x=>x[0]===j)[1]}: gentler moves for 2 weeks.${n>=2?" It came up twice. Please have it checked by your doctor.":""}`));
+  const fb=M.fb.slice(0,3).map(f=>f.how);
+  const canUp=w.state==="on"&&w.weeks>=3&&M.cycle<CYCLES.length-1;
+  if(M.upNext)notes.push(`Moving up: take the test, then ${esc(CYCLES[Math.min(M.cycle+1,CYCLES.length-1)].name)} starts the Monday after.`);
+  else if(canUp&&fb.length===3&&fb.every(h=>h==="easy"))notes.push(`<p class="note" style="margin:6px 0 0">Your last 3 sessions felt too easy. You may be ready for the next level. Your call: staying here is fine too.</p><button class="btn ghost" id="mvUp" style="margin-top:8px">I'm ready: test and move up</button>`);
+  $("mvAdj").innerHTML=notes.length?notes.map(n=>n.startsWith("<")?n:`<p class="note" style="margin:6px 0 0">${n}</p>`).join(""):`<p class="note" style="margin:0">After each session you say how it felt. Rest, rounds and moves adjust from your answers.</p>`;
+  $("mvLevel").textContent=`${daysThisWeek()} of 5 days this week`;
+  const t=M.tests[0];$("mvTestLine").textContent=t?markLine(t,M.tests[M.tests.length-1]):"Not done yet";
+  $("mvLog").innerHTML=M.log.slice(0,10).map(l=>`<div class="night"><span style="flex:1">${esc(l.name)}${l.full?"":" (part)"}${l.how?` · ${({easy:"too easy",right:"just right",hard:"too hard"})[l.how]}`:""}</span><span class="muted">${new Date(l.t).toLocaleDateString(undefined,{month:"short",day:"numeric"})}</span><span class="h" style="width:56px">${fmt(l.sec)}</span></div>`).join("")||`<p class="muted small" style="padding:10px 0">Your sessions will show here.</p>`;
+  const up=$("mvUp");if(up)up.onclick=moveUp;
+  figStart();
 }
-$("mvOther").onclick=()=>{const k=mvPick||todaysKind();mvPick=k==="walk"?"strength":"walk";renderMove()};
-$("mvGo").onclick=()=>startMove(buildSession(mvPick||todaysKind()));
+$("mvGo").onclick=()=>{const s=mvPick||todayPlan().s;if(s)startMove(s)};
+$("mvOther").onclick=()=>{const w=where(),M=mv(),cyc=w.state==="on"?w.cycle:M.cycle,wk=w.state==="on"?w.week:0;
+  const codes=[...new Set([1,2,3,5,6].map(d=>codeFor(cyc,wk,d)).filter(Boolean))];
+  $("sheetBody").innerHTML=`<h2>Choose a session</h2>${codes.map(c=>{const s=session(c,wk);return`<button class="btn" data-pick="${c}">${esc(s.name)} · ${Math.round(sessSec(s)/60)} min</button>`}).join("")}<button class="btn" data-pick="TEST">Starting test</button><button class="btn ghost" data-close>Cancel</button>`;
+  $("sheet").dataset.kind="pick";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
+  $("sheetBody").querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>{mvPick=session(b.dataset.pick,wk);$("sheet").classList.remove("on");$("sheetBg").classList.remove("on");renderMove()})};
+$("mvPlanBtn").onclick=()=>{const w=where(),M=mv(),cyc=w.state==="on"||w.state==="retest"?w.cycle:M.cycle,c=CYCLES[cyc];
+  const wk=w.state==="on"?w.week:0;let h=`<h2>Your plan</h2><p class="note" style="text-align:center;margin-top:-6px">${esc(c.name)}${w.state==="on"?` · week ${wk+1} of 3`:""}. ${esc(c.about)}</p>`;
+  for(const d of [1,2,3,4,5,6,0]){const code=codeFor(cyc,wk,d),s=code?session(code,wk):null;
+    h+=`<div class="night" style="align-items:flex-start"><span style="width:44px;color:var(--gold)">${DAYS[d]}</span><span style="flex:1">${s?`${esc(s.name)} · ${Math.round(sessSec(s)/60)} min<div class="small muted">${[...new Set(s.phases.filter(p=>p.id!=="rest"&&p.part.indexOf("Cool")<0&&p.part.indexOf("Get warm")<0&&p.part.indexOf("warm-up")<0).map(p=>MV[p.id].n))].join(", ")}</div>`:"Off"}</span></div>`}
+  h+=`<p class="note">The order is Max's: starting test, the 3-week getting-started cycle, then Level I. You stay on a level, going through its 3 weeks again and again, until your body is ready. The app may suggest moving up; you decide. Your answers after each session adjust rest, rounds and moves.</p>${w.state==="on"&&w.weeks>=3&&M.cycle<CYCLES.length-1&&!M.upNext?`<button class="btn ghost" id="planUp">I'm ready: test and move up</button>`:""}<button class="btn gold" data-close>Close</button>`;
+  $("sheetBody").innerHTML=h;$("sheet").dataset.kind="plan";$("sheet").classList.add("on");$("sheetBg").classList.add("on");const pu=$("planUp");if(pu)pu.onclick=moveUp};
 
-/* 4-week check: the markers most tied to a long, able life */
-const MK=[["stand","Chair stands in 30 s","count"],["push","Counter push-ups in a row","count"],["legL","One-leg stand, left (s, up to 30)","sec"],["legR","One-leg stand, right (s, up to 30)","sec"],["floor","Sit to the floor and up (score 0-10)","score"],["rhr","Resting heart rate (optional)","bpm"]];
-function markLine(a,first){const p=[`${a.stand??"–"} stands`,`${a.push??"–"} push-ups`,`balance ${Math.min(a.legL||0,a.legR||0)} s`,`floor ${a.floor??"–"}/10`];
-  return p.join(" · ")+(first&&first!==a?` (first: ${first.stand??"–"} stands)`:"")}
-$("mvCheckCard").onclick=()=>{
-  $("sheetBody").innerHTML=`<h2>4-week check</h2><p class="note" style="text-align:center;margin-top:-6px">About 5 minutes. Do your best with good form, no straining.</p>
-  ${MK.map(([k,l])=>`<div class="mk"><span>${l}</span><input type="number" inputmode="decimal" id="mk_${k}"></div>`).join("")}
-  <button class="btn" id="mk30">Start 30 s for the chair stands</button>
-  <p class="note">Floor score: sit down on the floor and stand back up. Start at 10. Take off 1 for each hand, knee or forearm you lean on, and ½ for a wobble.</p>
-  <button class="btn gold" id="mkSave">Save</button><button class="btn ghost" data-close>Cancel</button>`;
+function moveUp(){if(!confirm("Take the test now, then start the next level next Monday?"))return;
+  const M=mv();M.upNext=true;save();mvPick=session("TEST",0);$("sheet").classList.remove("on");$("sheetBg").classList.remove("on");renderMove()}
+/* test results */
+const MK=[["stand","Chair stands in 30 s"],["push","Push-ups in a row"],["legL","One-leg stand, left (s)"],["legR","One-leg stand, right (s)"],["rhr","Resting heart rate (optional)"]];
+function markLine(a,first){const p=[`${a.stand??"–"} stands`,`${a.push??"–"} push-ups`,`balance ${Math.min(a.legL??0,a.legR??0)} s`];
+  return p.join(" · ")+(first&&first!==a?` (first test: ${first.stand??"–"} stands, ${first.push??"–"} push-ups)`:"")}
+function testForm(){
+  $("sheetBody").innerHTML=`<h2>Your test numbers</h2>${MK.map(([k,l])=>`<div class="mk"><span>${l}</span><input type="number" inputmode="decimal" id="mk_${k}"></div>`).join("")}
+  <button class="btn gold" id="mkSave">Save</button><button class="btn ghost" data-close>Later</button>`;
   $("sheet").dataset.kind="markers";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
-  $("mk30").onclick=()=>{audio();bell("wood",1);say("Go");setTimeout(()=>{bell("copper",1);say("Stop. Count your stands.")},30000)};
   $("mkSave").onclick=()=>{const r={t:Date.now()};let any=false;MK.forEach(([k])=>{const v=$("mk_"+k).value;if(v!==""){r[k]=+v;any=true}});
-    if(any){mv().markers.unshift(r);save()}$("sheet").classList.remove("on");$("sheetBg").classList.remove("on");renderMove()};
-};
+    if(any){const M=mv(),w=where();M.tests.unshift(r);
+      if(w.state==="test")M.cycleStart=dayKey(nextMonday(new Date()));
+      else if(M.upNext){M.upNext=false;M.cycle=Math.min(M.cycle+1,CYCLES.length-1);M.cycleStart=dayKey(nextMonday(new Date()));M.fb=[];M.adj={rest:0,rounds:0}}
+      save()}
+    $("sheet").classList.remove("on");$("sheetBg").classList.remove("on");renderMove()};
+}
+$("mvTestCard").onclick=testForm;
+
+/* feedback after every session: it drives the next one */
+function askFeedback(entry){
+  $("sheetBody").innerHTML=`<h2>How was it?</h2>
+  <div class="seg" id="fbHow"><button data-h="easy">Too easy</button><button data-h="right">Just right</button><button data-h="hard">Too hard</button></div>
+  <p class="note" style="text-align:center;margin-top:16px">Did anything hurt? Tap where.</p>
+  <div class="chips" id="fbPain">${JOINTS.map(([k,l])=>`<button data-j="${k}">${l}</button>`).join("")}</div>
+  <button class="btn gold" id="fbSave">Save</button>`;
+  $("sheet").dataset.kind="feedback";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
+  let how=null;const pain=new Set();
+  $("fbHow").onclick=e=>{const b=e.target.closest("[data-h]");if(!b)return;how=b.dataset.h;$("fbHow").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))};
+  $("fbPain").onclick=e=>{const b=e.target.closest("[data-j]");if(!b)return;const j=b.dataset.j;pain.has(j)?pain.delete(j):pain.add(j);b.classList.toggle("on",pain.has(j))};
+  $("fbSave").onclick=()=>{applyFeedback(entry,how,[...pain]);$("sheet").classList.remove("on");$("sheetBg").classList.remove("on");if(cur==="move")renderMove();else renderHome()};
+}
+function applyFeedback(entry,how,pain){const M=mv();
+  if(entry){entry.how=how||undefined;entry.pain=pain}
+  if(how&&entry&&entry.kind!=="walk"&&entry.kind!=="test"){M.fb.unshift({t:Date.now(),how});M.fb=M.fb.slice(0,20);const last2=M.fb.slice(0,2).map(f=>f.how);
+    if(how==="hard"){M.adj.rest=Math.min(45,M.adj.rest+15);if(last2.join()==="hard,hard")M.adj.rounds=Math.max(-2,M.adj.rounds-1)}
+    if(how==="easy"){M.adj.rest=Math.max(-20,M.adj.rest-10);if(last2.join()==="easy,easy")M.adj.rounds=Math.min(1,M.adj.rounds+1)}}
+  pain.forEach(j=>{M.pain[j]=[Date.now(),...(M.pain[j]||[])].slice(0,10)});save()}
 
 /* speaking: the phone's own voice, works offline */
 function say(t){try{if(!("speechSynthesis" in window)||!t)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=.95;speechSynthesis.speak(u)}catch(e){}}
 
 /* the player */
-const M={on:false};let mTick=null,mBooked=[],clipURLs={};
+const M={on:false};let mTick=null,mBooked=[];
 function saveMove(){try{if(M.on)localStorage.setItem(MRUN,JSON.stringify({s:M.s,i:M.i,end:M.end,paused:M.paused,left:M.left,logId:M.logId,said:[...M.said]}));else localStorage.removeItem(MRUN)}catch(e){}}
 // The session is written to the log at the start and kept up to date, so it is never lost.
 function logMove(full){const L=mv().log;let e=L.find(l=>l.id===M.logId);
   const done=M.s.phases.slice(0,M.i).reduce((a,p)=>a+p.sec,0)+(M.s.phases[M.i]?M.s.phases[M.i].sec-(M.paused?M.left:Math.max(0,(M.end-Date.now())/1000)):0);
-  if(!e){e={id:M.logId,t:Date.now(),kind:M.s.kind,name:M.s.name,sec:0,full:false};L.unshift(e);mv().log=L.slice(0,2000)}
-  e.sec=Math.round(Math.max(e.sec,done));if(full)e.full=true;save()}
-async function loadClips(){Object.values(clipURLs).forEach(u=>URL.revokeObjectURL(u));clipURLs={};
-  try{const ks=await clipKeys()||[];for(const k of ks){const b=await clipGet(k);if(b)clipURLs[k]=URL.createObjectURL(b)}}catch(e){}}
+  if(!e){e={id:M.logId,t:Date.now(),kind:M.s.kind,code:M.s.code,name:M.s.name,sec:0,full:false};L.unshift(e);mv().log=L.slice(0,2000)}
+  e.sec=Math.round(Math.max(e.sec,done));if(full)e.full=true;save();return e}
 function cancelBooked(){mBooked.forEach(o=>{try{o.disconnect()}catch(e){}});mBooked=[]}
-// walk: book the halfway and end bells on the sound engine's own clock, so they can ring with the screen locked
+// a long walk: book the end bell on the sound engine's own clock, so it can ring with the screen locked
 function bookWalk(){cancelBooked();if(!M.on||M.paused||M.s.kind!=="walk"||!AC||AC.state!=="running")return;
-  const left=M.end-Date.now(),tot=M.s.phases[0].sec*1000,half=left-tot/2;
-  if(half>1500)mBooked.push(...bellAt("copper",2,true,AC.currentTime+half/1000));
-  mBooked.push(...bellAt("copper",3,false,AC.currentTime+left/1000))}
-function showPhase(quiet){const p=M.s.phases[M.i],mvx=MOVES[p.id==="rest"?p.nextId:p.id];
-  $("mvPhase").textContent=p.part;$("mvName").textContent=p.id==="rest"?(p.part==="Breathe"?"Breathe":"Rest"):mvx.n;
-  $("mvHow").textContent=p.id==="rest"?`Next: ${mvx.n}`:mvx.h;
-  const vid=p.id==="rest"?p.nextId:p.id,url=clipURLs[vid];
-  $("mvMedia").innerHTML=url?`<video src="${url}" autoplay loop muted playsinline></video>`:`<div class="ph"><svg viewBox="0 0 24 24"><circle cx="14" cy="4.5" r="2"/><path d="M13 8l-3 5 4 2v5M10 13l-4 1M14 9l4 3"/></svg>Add your own clip of this move under Movement › Your clips</div>`;
-  const nx=M.s.phases[M.i+1];$("mvNext").textContent=nx?`Then: ${nx.id==="rest"?"rest":MOVES[nx.id].n}`:"Last one";
-  if(!quiet){if(p.id==="rest"){bell("wood",1,true);say(p.sec>15?`Breathe. Next block: ${mvx.n}.`:`Next, ${mvx.n}.`)}else{bell("wood",2,true);const pv=M.s.phases[M.i-1];say(p.id==="walk"?"Easy walk. Talking pace: you could talk, but not sing.":pv&&pv.id==="rest"?"Go":mvx.n)}}
+  mBooked.push(...bellAt("copper",3,false,AC.currentTime+Math.max(0,M.end-Date.now())/1000))}
+function showPhase(quiet){const p=M.s.phases[M.i],isRest=p.id==="rest",mid=isRest?p.nextId:p.id,m=MV[mid];
+  $("mvPhase").textContent=p.part;$("mvName").textContent=isRest?(p.part==="Get ready"?"Get ready":"Rest"):m.n;
+  $("mvHow").textContent=isRest?`Next: ${m.n}`:(p.note?`${m.h} ${p.note}`:m.h);
+  $("mvMedia").innerHTML=figBox(mid,isRest?"dim":"");figStart();
+  const nx=M.s.phases[M.i+1];$("mvNext").textContent=nx?`Then: ${nx.id==="rest"?"rest":MV[nx.id].n}`:"Last one";
+  if(!quiet){if(isRest){bell("wood",1,true);say(`${p.part==="Get ready"?"Get ready":"Rest"}. Next, ${m.n}.`)}
+    else{bell("wood",2,true);const pv=M.s.phases[M.i-1];say(pv&&pv.id==="rest"&&pv.nextId===mid?"Go":p.hard?`Hard. ${m.n}`:m.n)}}
 }
-function startMove(s){audio();say(" ");loadClips().then(()=>{if(M.on)showPhase(true)});
+function startMove(s){audio();say(" ");
   Object.assign(M,{on:true,s,i:0,end:Date.now()+s.phases[0].sec*1000,paused:false,left:0,logId:uid(),said:new Set()});
   $("mover").classList.add("on");$("mvPause").textContent="Pause";bell("copper",1);showPhase(false);holdScreen();keepAwake(true);
   logMove(false);saveMove();bookWalk();clearInterval(mTick);mTick=setInterval(mvTickFn,250);mvTickFn()}
 function mvTickFn(){if(!M.on)return;const now=Date.now();
-  while(!M.paused&&now>=M.end){M.i++;if(M.s.phases[M.i]&&M.s.phases[M.i].cool&&!M.s.phases[M.i-1].cool)logMove(true);
-    if(M.i>=M.s.phases.length)return endMove(true,now-M.end<60000);
+  while(!M.paused&&now>=M.end){M.i++;if(M.i>=M.s.phases.length)return endMove(true,now-M.end<60000);
+    if(M.s.phases[M.i].part.startsWith("Cool"))logMove(true);
     M.end+=M.s.phases[M.i].sec*1000;showPhase(now-M.end+M.s.phases[M.i].sec*1000>20000);logMove(false);saveMove()}
   const p=M.s.phases[M.i],left=M.paused?M.left:Math.max(0,(M.end-now)/1000);
   $("mvTime").textContent=fmt(Math.ceil(left));$("mvBarI").style.width=`${100*(1-left/p.sec)}%`;
-  if(!M.paused&&p.id!=="walk"&&left<=3.2&&left>0.3){const k=M.i+":"+Math.ceil(left);if(!M.said.has(k)){M.said.add(k);bell("wood",1,true)}}
-  if(p.id==="walk"&&!M.paused){const el=p.sec-left;[[600,"Ten minutes. Still at talking pace?"],[p.sec/2,"Halfway. Turn around now if you walked out."],[1200,"Twenty minutes. Ten to go."]].forEach(([at,t])=>{const k="w"+at;if(el>=at&&el-at<20&&!M.said.has(k)){M.said.add(k);say(t)}})}
+  if(!M.paused&&p.sec<=120&&left<=3.2&&left>0.3){const k=M.i+":"+Math.ceil(left);if(!M.said.has(k)){M.said.add(k);bell("wood",1,true)}}
+  if(p.id==="walk"&&!M.paused&&p.sec>600){const el=p.sec-left;for(let at=600;at<p.sec;at+=600){const k="w"+at;if(el>=at&&el-at<20&&!M.said.has(k)){M.said.add(k);say(`${at/60} minutes. Easy pace: talk, but not sing.`)}}}
 }
 function endMove(full,ring){clearInterval(mTick);cancelBooked();
-  if(full){logMove(true);if(ring&&M.s.kind!=="walk")bell("copper",2);if(ring)say("Well done.")}else logMove(false);
+  const e=logMove(full);if(full&&ring){bell("copper",2);say("Well done.")}
   M.on=false;saveMove();releaseScreen();setTimeout(()=>{if(!M.on&&!R.on)keepAwake(false)},15000);
-  $("mover").classList.remove("on");$("mvMedia").innerHTML="";
-  const e=mv().log.find(l=>l.id===M.logId),w=weekStats();
+  $("mover").classList.remove("on");$("mvMedia").innerHTML="";mvPick=null;
+  if(M.s.kind==="test"){show("move");testForm();return}
   $("doneH").textContent=full?"Well done":"Saved";
-  $("doneP").textContent=`${e?e.name:""}${e?` · ${fmt(e.sec)}`:""} · strength ${w.strength} of 3 this week`;
-  $("done").classList.add("on");mvPick=null;
+  $("doneP").textContent=`${e.name} · ${fmt(e.sec)} · ${daysThisWeek()} of 5 days this week`;
+  $("done").classList.add("on");pendingFb=e;
 }
-$("mvPause").onclick=()=>{if(!M.paused){M.left=Math.max(0,(M.end-Date.now())/1000);M.paused=true;cancelBooked();$("mvPause").textContent="Resume";try{speechSynthesis.cancel()}catch(e){}$("mvMedia").querySelector("video")?.pause()}
-  else{M.end=Date.now()+M.left*1000;M.paused=false;$("mvPause").textContent="Pause";audio();bookWalk();$("mvMedia").querySelector("video")?.play().catch(()=>{})}logMove(false);saveMove();mvTickFn()};
+let pendingFb=null;
+$("doneBtn").addEventListener("click",()=>{if(pendingFb){const e=pendingFb;pendingFb=null;setTimeout(()=>askFeedback(e),350)}});
+$("mvPause").onclick=()=>{if(!M.paused){M.left=Math.max(0,(M.end-Date.now())/1000);M.paused=true;cancelBooked();$("mvPause").textContent="Resume";try{speechSynthesis.cancel()}catch(e){}}
+  else{M.end=Date.now()+M.left*1000;M.paused=false;$("mvPause").textContent="Pause";audio();bookWalk()}logMove(false);saveMove();mvTickFn()};
 $("mvSkip").onclick=()=>{if(M.paused)return;M.end=Date.now();mvTickFn()};
 $("mvEnd").onclick=()=>{if(confirm("End this session now? What you did is saved."))endMove(false,false)};
 document.addEventListener("visibilitychange",()=>{if(!M.on)return;if(document.visibilityState==="visible"){holdScreen();wakeAudio();mvTickFn();if(AC&&AC.state==="running")bookWalk()}else{logMove(false);saveMove()}});
@@ -1102,8 +1199,8 @@ function restoreMove(){let r=null;try{r=JSON.parse(localStorage.getItem(MRUN))}c
   if(!r||!r.s||!Array.isArray(r.s.phases))return false;
   Object.assign(M,r,{on:true,said:new Set(r.said||[])});
   let finish=M.end;for(let k=M.i+1;k<M.s.phases.length;k++)finish+=M.s.phases[k].sec*1000;
-  if(!M.paused&&Date.now()>=finish){M.i=M.s.phases.length-1;M.end=finish;endMove(true,false);$("doneH").textContent="Session saved";return true}
-  audio();keepAwake(true);loadClips().then(()=>{if(M.on)showPhase(true)});showPhase(true);$("mover").classList.add("on");$("mvPause").textContent=M.paused?"Resume":"Pause";
+  if(!M.paused&&Date.now()>=finish){M.i=M.s.phases.length;M.end=finish;endMove(true,false);$("doneH").textContent="Session saved";return true}
+  audio();keepAwake(true);showPhase(true);$("mover").classList.add("on");$("mvPause").textContent=M.paused?"Resume":"Pause";
   holdScreen();clearInterval(mTick);mTick=setInterval(mvTickFn,250);mvTickFn();return true}
 
 /* ---------- Opening quote ---------- */
