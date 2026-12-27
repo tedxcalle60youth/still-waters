@@ -214,7 +214,8 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
 #mover{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;background:#070b16;padding:calc(var(--top) + 14px) 20px calc(var(--bot) + 18px);text-align:center}
 #mover.on{display:flex}
 #mvMedia{width:min(88vw,380px);aspect-ratio:4/3;border-radius:22px;overflow:hidden;background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center;margin-bottom:14px}
-#mvMedia video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
+#mvMedia{position:relative}#mvMedia video{width:100%;height:100%;object-fit:contain;background:#000;display:block}#mvMedia video[hidden]{display:none}
+#mvMedia.tap::after{content:"Tap to play the video";position:absolute;inset:auto 0 12px;margin:auto;width:max-content;padding:8px 14px;border-radius:14px;background:rgba(0,0,0,.65);color:#fff;font-size:14px}
 .clip.dim{opacity:.45}
 .figrow{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
 .seg{display:flex;gap:8px;margin-top:10px}.seg button,.chips button{flex:1;padding:12px 6px;border-radius:14px;border:1px solid var(--line);background:none;color:var(--soft);font:inherit;font-size:14px}
@@ -399,7 +400,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
   <div class="rctl"><button id="rDim">Night</button><button id="rPause">Pause</button><button id="rEnd2">End</button></div>
 </div>
 <div id="mover">
-  <div id="mvMedia"></div>
+  <div id="mvMedia"><video id="mvVid" muted playsinline loop preload="auto" disablepictureinpicture aria-label="How to do it"></video><div class="ph" id="mvPh" hidden></div></div>
   <div id="mvPhase"></div>
   <div id="mvName"></div>
   <div id="mvHow"></div>
@@ -941,7 +942,16 @@ const PH='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12
 function figBox(move,cls=""){
   if(CLIPS[move])return`<video class="clip ${cls}" src="clips/${CLIPS[move]}.mp4" autoplay muted loop playsinline preload="auto" disablepictureinpicture aria-label="How to do it"></video>`;
   return`<div class="ph">${PH}<div>${MV[move]?esc(MV[move].n):""}</div></div>`}
-function figStart(){document.querySelectorAll("video.clip").forEach(v=>{v.muted=true;if(v.paused){const p=v.play();if(p&&p.catch)p.catch(()=>{})}})}
+function figStart(){}
+// One video element for the whole session. It is first played inside the tap on "Press play", which lets the
+// iPhone keep playing it as the clips change (Low Power Mode blocks videos that try to start on their own).
+function playVid(){const v=$("mvVid");if(v.hidden||!v.getAttribute("src"))return;v.muted=true;v.defaultMuted=true;
+  try{const p=v.play();if(p&&p.then)p.then(()=>$("mvMedia").classList.remove("tap"),()=>$("mvMedia").classList.add("tap"))}catch(e){$("mvMedia").classList.add("tap")}}
+function showClip(move,dim){const v=$("mvVid"),ph=$("mvPh"),f=CLIPS[move];
+  if(f){if(v.dataset.f!==f){v.dataset.f=f;v.src=`clips/${f}.mp4`}v.hidden=false;ph.hidden=true;v.classList.toggle("dim",!!dim);playVid()}
+  else{try{v.pause()}catch(e){}v.hidden=true;$("mvMedia").classList.remove("tap");ph.hidden=false;ph.innerHTML=`${PH}<div>${MV[move]?esc(MV[move].n):""}</div>`}}
+$("mvMedia").addEventListener("click",playVid);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&$("mover").classList.contains("on"))playVid()});
 
 /* ---------- Movement (Restore) ---------- */
 // A fitness test (our own baseline, not from the book), then the order of Peter's Max Workouts book: Max's 3-week getting-started
@@ -1177,7 +1187,7 @@ function bookWalk(){cancelBooked();if(!M.on||M.paused||M.s.kind!=="walk"||!AC||A
 function showPhase(quiet){const p=M.s.phases[M.i],isRest=p.id==="rest",mid=isRest?p.nextId:p.id,m=MV[mid];
   $("mvPhase").textContent=p.part;$("mvName").textContent=isRest?(p.part==="Get ready"||p.part.startsWith("Log")?p.part:"Rest"):m.n;
   $("mvHow").textContent=isRest?`Next: ${m.n}`:(p.solo?p.note:p.note?`${m.h} ${p.note}`:m.h);
-  $("mvMedia").innerHTML=figBox(mid,isRest?"dim":"");figStart();
+  showClip(mid,isRest);
   M.rec=M.rec||{};const rb=$("mvRec");
   if(p.rec){if(rb.dataset.i!==String(M.i)){rb.dataset.i=M.i;const prev=mv().log.find(l=>l.code===M.s.code&&l.id!==M.logId&&l.reps);
     rb.innerHTML=p.rec.map(it=>{const k=typeof it==="string"?it:it.k,l=typeof it==="string"?(MK.find(x=>x[0]===k)||[k,k])[1]:it.l,last=prev&&prev.reps[k]!=null?`<small class="muted"> · last time ${prev.reps[k]}</small>`:"";
@@ -1205,7 +1215,7 @@ function mvTickFn(){if(!M.on)return;const now=Date.now();
 function endMove(full,ring){clearInterval(mTick);cancelBooked();
   const e=logMove(full);if(full&&ring){bell("copper",2);say("Well done.")}
   M.on=false;saveMove();releaseScreen();setTimeout(()=>{if(!M.on&&!R.on)keepAwake(false)},15000);
-  $("mover").classList.remove("on");$("mvMedia").innerHTML="";$("mvRec").innerHTML="";$("mvRec").dataset.i="";mvPick=null;
+  $("mover").classList.remove("on");try{$("mvVid").pause()}catch(e){}$("mvRec").innerHTML="";$("mvRec").dataset.i="";mvPick=null;
   if(M.s.kind==="test"){show("move");testForm(M.rec);return}
   $("doneH").textContent=full?"Well done":"Saved";
   $("doneP").textContent=`${e.name} · ${fmt(e.sec)} · ${daysThisWeek()} of 5 days this week`;
