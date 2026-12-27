@@ -226,7 +226,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
 #mvPhase{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
 #mvName{font-family:var(--serif);font-size:30px;margin:6px 0 4px}
 #mvHow{color:var(--soft);font-size:15px;max-width:340px;min-height:40px}
-#mvRec{width:min(88vw,340px)}#mvRec .mk{margin-top:8px}#mvRec input{font-size:22px}
+#mvRec{width:min(88vw,340px)}#mover{overflow-y:auto;justify-content:safe center}#mover.rec #mvMedia{width:min(56vw,230px);margin-bottom:8px}#mover.rec #mvTime{font-size:44px;margin:4px 0 0}#mover.rec #mvHow{min-height:0}#mvRec .mk span{font-size:14px;text-align:left}#mvRec .mk{margin-top:8px}#mvRec input{font-size:22px}
 #mvTime{font-family:var(--serif);font-size:64px;font-variant-numeric:tabular-nums;margin:8px 0 2px}
 #mvBar{width:min(88vw,380px);height:4px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}
 #mvBar i{display:block;height:100%;width:0;background:var(--gold);transition:width .25s linear}
@@ -1013,10 +1013,13 @@ function swapFor(id){const pains=activePains().map(p=>p[0]);let m=id,g=0;while(g
 const W=(id,sec,part,extra={})=>({id:swapFor(id),orig:id,sec,part,...extra});
 const RS=(sec,next,part="Rest")=>({id:"rest",sec,part,nextId:swapFor(next)});
 function circuit(moves,rounds,work,rest,label,note){const ph=[];
-  for(let r=0;r<rounds;r++){moves.forEach((m,i)=>ph.push(W(m,work,`${label} · round ${r+1} of ${rounds}`,{note})));if(r<rounds-1)ph.push(RS(rest,moves[0],"Rest between rounds"))}
+  const recOf=r=>[...new Set(moves)].map(m=>({k:`${swapFor(m)}.${r+1}`,l:`${MV[swapFor(m)].n}, round ${r+1}`}));
+  for(let r=0;r<rounds;r++){moves.forEach((m,i)=>ph.push(W(m,work,`${label} · round ${r+1} of ${rounds}`,{note})));
+    ph.push({...RS(r<rounds-1?rest:30,moves[0],r<rounds-1?"Rest between rounds":"Log your reps"),rec:recOf(r),...(r<rounds-1?{}:{nextId:null})})}
   return ph}
 const coolDown=()=>[W("walk",60,"Cool-down",{note:"Walk slowly around the room."}),W("breathe",60,"Cool-down")];
-function session(code,week){const A=mv().adj,rest=v=>Math.max(20,v+A.rest),rnd=(v,lo=1)=>Math.max(lo,v+A.rounds);
+function session(code,week){const s=session0(code,week);if(s)s.phases.forEach((p,i)=>{if(p.id==="rest"&&!p.nextId){const n=s.phases.slice(i+1).find(q=>q.id!=="rest");p.nextId=n?n.id:"breathe"}});return s}
+function session0(code,week){const A=mv().adj,rest=v=>Math.max(20,v+A.rest),rnd=(v,lo=1)=>Math.max(lo,v+A.rounds);
   if(code==="TEST")return{code,name:"Fitness test",kind:"test",phases:[
     W("march",60,"Warm up",{note:"Easy, just get warm."}),W("squat",45,"Warm up",{note:"Slow and easy, about 10."}),RS(30,"pushup","Get ready"),
     W("pushup",90,"Test 1 of 6",{note:"As many good push-ups as you can in a row. Count them. Stop when your form breaks."}),{...RS(60,"squat"),rec:["push"]},
@@ -1036,6 +1039,7 @@ function session(code,week){const A=mv().adj,rest=v=>Math.max(20,v+A.rest),rnd=(
     const warm=code==="1A"?DWU[0]:code==="1B"?DWU[1]:DWU[2],wu=warm.map(m=>W(m,30,"Dynamic warm-up",{note:"Light and easy, 6 to 8 reps."}));
     if(code==="1C"){const rounds=rnd(10,4),c=circuit(["superman","pushup","burpee"],1,40,0,"",null);const ph=[];
       for(let r=0;r<rounds;r++)["superman","pushup","burpee"].forEach(m=>ph.push(W(m,40,`Workout 1-C · round ${r+1} of ${rounds}`,{note:"Keep moving, no rest. 8 supermans, 10 push-ups, 12 burpees each round if you can."})));
+      ph.push({...RS(30,"superman","Log your rounds"),nextId:null,rec:[{k:"rounds",l:"Rounds you finished"}]});
       return{code,name:"Max workout 1-C",kind:"strength",phases:[...wu,RS(30,"superman","Get ready"),...ph,...coolDown()]}}
     const mv3=code==="1A"?["squat","pike","superman"]:["pushup","squat_jump","squat","back_lunge"];
     const note=code==="1A"?"10 to 15 squats, 8 to 10 pike push-ups, 12 to 20 supermans.":"8 push-ups, 8 squat jumps, 8 squats, 8 backward lunges.";
@@ -1165,19 +1169,22 @@ function saveMove(){try{if(M.on)localStorage.setItem(MRUN,JSON.stringify({s:M.s,
 function logMove(full){const L=mv().log;let e=L.find(l=>l.id===M.logId);
   const done=M.s.phases.slice(0,M.i).reduce((a,p)=>a+p.sec,0)+(M.s.phases[M.i]?M.s.phases[M.i].sec-(M.paused?M.left:Math.max(0,(M.end-Date.now())/1000)):0);
   if(!e){e={id:M.logId,t:Date.now(),kind:M.s.kind,code:M.s.code,name:M.s.name,sec:0,full:false};L.unshift(e);mv().log=L.slice(0,2000)}
-  e.sec=Math.round(Math.max(e.sec,done));if(full)e.full=true;save();return e}
+  e.sec=Math.round(Math.max(e.sec,done));if(full)e.full=true;if(M.rec&&Object.keys(M.rec).length)e.reps={...M.rec};save();return e}
 function cancelBooked(){mBooked.forEach(o=>{try{o.disconnect()}catch(e){}});mBooked=[]}
 // a long walk: book the end bell on the sound engine's own clock, so it can ring with the screen locked
 function bookWalk(){cancelBooked();if(!M.on||M.paused||M.s.kind!=="walk"||!AC||AC.state!=="running")return;
   mBooked.push(...bellAt("copper",3,false,AC.currentTime+Math.max(0,M.end-Date.now())/1000))}
 function showPhase(quiet){const p=M.s.phases[M.i],isRest=p.id==="rest",mid=isRest?p.nextId:p.id,m=MV[mid];
-  $("mvPhase").textContent=p.part;$("mvName").textContent=isRest?(p.part==="Get ready"?"Get ready":"Rest"):m.n;
+  $("mvPhase").textContent=p.part;$("mvName").textContent=isRest?(p.part==="Get ready"||p.part.startsWith("Log")?p.part:"Rest"):m.n;
   $("mvHow").textContent=isRest?`Next: ${m.n}`:(p.solo?p.note:p.note?`${m.h} ${p.note}`:m.h);
   $("mvMedia").innerHTML=figBox(mid,isRest?"dim":"");figStart();
   M.rec=M.rec||{};const rb=$("mvRec");
-  if(p.rec){if(rb.dataset.i!==String(M.i)){rb.dataset.i=M.i;rb.innerHTML=p.rec.map(k=>`<div class="mk"><span>${(MK.find(x=>x[0]===k)||[k,k])[1]}</span><input type="number" inputmode="decimal" data-k="${k}" value="${M.rec[k]??""}"></div>`).join("");
-    rb.querySelectorAll("input").forEach(el=>el.oninput=()=>{const v=el.value;if(v==="")delete M.rec[el.dataset.k];else M.rec[el.dataset.k]=+v;saveMove()})}}
+  if(p.rec){if(rb.dataset.i!==String(M.i)){rb.dataset.i=M.i;const prev=mv().log.find(l=>l.code===M.s.code&&l.id!==M.logId&&l.reps);
+    rb.innerHTML=p.rec.map(it=>{const k=typeof it==="string"?it:it.k,l=typeof it==="string"?(MK.find(x=>x[0]===k)||[k,k])[1]:it.l,last=prev&&prev.reps[k]!=null?`<small class="muted"> · last time ${prev.reps[k]}</small>`:"";
+      return`<div class="mk"><span>${esc(l)}${last}</span><input type="number" inputmode="decimal" data-k="${k}" value="${M.rec[k]??""}"></div>`}).join("");
+    rb.querySelectorAll("input").forEach(el=>el.oninput=()=>{const v=el.value;if(v==="")delete M.rec[el.dataset.k];else M.rec[el.dataset.k]=+v;logMove(false);saveMove()})}}
   else{rb.innerHTML="";rb.dataset.i=""}
+  $("mover").classList.toggle("rec",!!(p.rec&&p.rec.length>1));
   const nx=M.s.phases[M.i+1];$("mvNext").textContent=nx?`Then: ${nx.id==="rest"?"rest":MV[nx.id].n}`:"Last one";
   if(!quiet){if(isRest){bell("wood",1,true);say(`${p.part==="Get ready"?"Get ready":"Rest"}. Next, ${m.n}.`)}
     else{bell("wood",2,true);const pv=M.s.phases[M.i-1];say(pv&&pv.id==="rest"&&pv.nextId===mid?"Go":p.hard?`Hard. ${m.n}`:m.n)}}
