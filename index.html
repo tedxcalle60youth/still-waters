@@ -1037,7 +1037,9 @@ function where(now=new Date()){const M=mv();if(!M.cycleStart)return{state:"test"
   return{state:"on",cycle:M.cycle,pos,slot:pos%5,week:wk%3,weeks:wk,round:Math.floor(wk/3)+1};
 }
 function activePains(){const M=mv(),now=Date.now(),o=[];for(const j in M.pain){const r=(M.pain[j]||[]).filter(t=>now-t<14*864e5);if(r.length)o.push([j,r.length])}return o}
-function swapFor(id){const pains=activePains().map(p=>p[0]);let m=id,g=0;while(g++<4&&MV[m]&&MV[m].e&&MV[m].j.some(j=>pains.includes(j)))m=MV[m].e;return m}
+function hurtMoves(){const H=mv().hurt||{},now=Date.now(),o={};for(const m in H)if(now-H[m]<14*864e5)o[m]=H[m];return o}
+function swapFor(id){const pains=activePains().map(p=>p[0]),hm=hurtMoves();let m=id,g=0;
+  while(g++<4&&MV[m]&&MV[m].e&&(hm[m]||MV[m].j.some(j=>pains.includes(j))))m=MV[m].e;return m}
 const W=(id,sec,part,extra={})=>({id:swapFor(id),orig:id,sec,part,...extra});
 const RS=(sec,next,part="Rest")=>({id:"rest",sec,part,nextId:swapFor(next)});
 function circuit(moves,rounds,work,rest,label,note){const ph=[];
@@ -1124,6 +1126,7 @@ function renderMove(){const {w,s:today}=todayPlan(),M=mv(),d=doneToday(),s=mvPic
   if(M.adj.rest)notes.push(`Rest between rounds ${M.adj.rest>0?"+":""}${M.adj.rest} s, from your feedback.`);
   if(M.adj.rounds)notes.push(`${M.adj.rounds>0?"+":""}${M.adj.rounds} round${Math.abs(M.adj.rounds)>1?"s":""}, from your feedback.`);
   pains.forEach(([j,n])=>notes.push(`${JOINTS.find(x=>x[0]===j)[1]}: gentler moves for 2 weeks.${n>=2?" It came up twice. Please have it checked by your doctor.":""}`));
+  Object.keys(hurtMoves()).forEach(m=>{const to=swapFor(m);if(to!==m)notes.push(`${MV[m].n} hurt last time, so it's swapped for ${MV[to].n} until ${new Date(hurtMoves()[m]+14*864e5).toLocaleDateString(undefined,{month:"short",day:"numeric"})}.`)});
   const fb=M.fb.slice(0,3).map(f=>f.how);
   const canUp=w.state==="on"&&w.weeks>=3&&M.cycle<CYCLES.length-1;
   if(M.upNext)notes.push(`Moving up: take the test, then ${esc(CYCLES[Math.min(M.cycle+1,CYCLES.length-1)].name)} starts the Monday after.`);
@@ -1175,15 +1178,23 @@ function askFeedback(entry){
   <div class="seg" id="fbHow"><button data-h="easy">Too easy</button><button data-h="right">Just right</button><button data-h="hard">Too hard</button></div>
   <p class="note" style="text-align:center;margin-top:16px">Did anything hurt? Tap where.</p>
   <div class="chips" id="fbPain">${JOINTS.map(([k,l])=>`<button data-j="${k}">${l}</button>`).join("")}</div>
+  ${movesOf(entry).length?`<p class="note" style="text-align:center;margin-top:16px">Which move? (it gets an easier swap for 2 weeks)</p>
+  <div class="chips" id="fbMove">${movesOf(entry).map(m=>`<button data-m="${m}">${esc(MV[m].n)}</button>`).join("")}</div>`:""}
+  <p class="note" style="text-align:center;margin-top:16px">Notes: how you felt, anything significant</p>
+  <textarea id="fbNote" rows="4" style="width:100%;font:inherit;font-size:16px;padding:10px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:inherit" placeholder="e.g. Felt strong. Lower back tight on the superman."></textarea>
   <button class="btn gold" id="fbSave">Save</button>`;
   $("sheet").dataset.kind="feedback";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
   let how=null;const pain=new Set();
   $("fbHow").onclick=e=>{const b=e.target.closest("[data-h]");if(!b)return;how=b.dataset.h;$("fbHow").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))};
   $("fbPain").onclick=e=>{const b=e.target.closest("[data-j]");if(!b)return;const j=b.dataset.j;pain.has(j)?pain.delete(j):pain.add(j);b.classList.toggle("on",pain.has(j))};
-  $("fbSave").onclick=()=>{applyFeedback(entry,how,[...pain]);$("sheet").classList.remove("on");$("sheetBg").classList.remove("on");if(cur==="move")renderMove();else renderHome()};
+  const hurt=new Set();const fm=$("fbMove");if(fm)fm.onclick=e=>{const b=e.target.closest("[data-m]");if(!b)return;const m=b.dataset.m;hurt.has(m)?hurt.delete(m):hurt.add(m);b.classList.toggle("on",hurt.has(m))};
+  $("fbSave").onclick=()=>{applyFeedback(entry,how,[...pain],[...hurt],$("fbNote").value.trim());$("sheet").classList.remove("on");$("sheetBg").classList.remove("on");if(cur==="move")renderMove();else renderHome()};
 }
-function applyFeedback(entry,how,pain){const M=mv();
-  if(entry){entry.how=how||undefined;entry.pain=pain}
+function movesOf(entry){if(!entry||!entry.code)return[];const s=session(entry.code,where().week||0);
+  return s?[...new Set(s.phases.filter(p=>p.id!=="rest"&&MV[p.id]&&MV[p.id].e).map(p=>p.id))]:[]}
+function applyFeedback(entry,how,pain,hurt=[],note=""){const M=mv();
+  if(entry){entry.how=how||undefined;entry.pain=pain;if(hurt.length)entry.hurt=hurt;if(note)entry.note=note}
+  M.hurt=M.hurt||{};hurt.forEach(m=>M.hurt[m]=Date.now());
   if(how&&entry&&entry.kind!=="walk"&&entry.kind!=="test"){M.fb.unshift({t:Date.now(),how});M.fb=M.fb.slice(0,20);const last2=M.fb.slice(0,2).map(f=>f.how);
     if(how==="hard"){M.adj.rest=Math.min(45,M.adj.rest+15);if(last2.join()==="hard,hard")M.adj.rounds=Math.max(-2,M.adj.rounds-1)}
     if(how==="easy"){M.adj.rest=Math.max(-20,M.adj.rest-10);if(last2.join()==="easy,easy")M.adj.rounds=Math.min(1,M.adj.rounds+1)}}
