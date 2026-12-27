@@ -214,10 +214,9 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
 #mover{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;background:#070b16;padding:calc(var(--top) + 14px) 20px calc(var(--bot) + 18px);text-align:center}
 #mover.on{display:flex}
 #mvMedia{width:min(88vw,380px);aspect-ratio:4/3;border-radius:22px;overflow:hidden;background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center;margin-bottom:14px}
-#mvMedia svg{width:100%;height:100%}
-.fig{display:block}.fig.dim{opacity:.45}
+#mvMedia video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
+.clip.dim{opacity:.45}
 .figrow{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
-.fig.mini{width:calc(25% - 5px);height:auto;aspect-ratio:260/196;background:rgba(255,255,255,.04);border-radius:10px}
 .seg{display:flex;gap:8px;margin-top:10px}.seg button,.chips button{flex:1;padding:12px 6px;border-radius:14px;border:1px solid var(--line);background:none;color:var(--soft);font:inherit;font-size:14px}
 .seg button.on,.chips button.on{background:linear-gradient(145deg,#e6b980,#c08043);color:#1b1206;border-color:transparent}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chips button{flex:0 0 calc(33.3% - 6px)}
@@ -931,113 +930,16 @@ $("importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;
 // closing the sheet from other sheets (quotes)
 document.addEventListener("click",e=>{if(e.target.closest("#sheet [data-close]")&&$("sheet").dataset.kind==="quotes"){$("sheet").classList.remove("on");$("sheetBg").classList.remove("on")}});
 
-/* ---------- Animated figure: shows how each move goes (drawn on the phone, no video files) ---------- */
-// A simple jointed figure. Angles in degrees. Limb angles are measured from straight down, positive = toward the
-// direction the figure faces (right). Torso angle t: 0 = upright, 90 = leaning fully forward (head to the right).
-// Side view: A = near limbs (bright), B = far limbs (dim). Front view ("f"): A = figure's right side (left of screen).
-const FL={torso:52,neck:9,head:9,thigh:40,shin:40,arm:29,fore:28};
-const P0={t:0,la:0,lak:0,lb:0,lbk:0,aa:0,aae:0,ab:0,abe:0,up:0};
-const P=o=>Object.assign({},P0,o);
-const dv=(a,l)=>[Math.sin(a*Math.PI/180)*l,Math.cos(a*Math.PI/180)*l];
-function ik(s,tg,l1,l2,bend){const dx=tg[0]-s[0],dy=tg[1]-s[1];let d=Math.hypot(dx,dy);const mx=l1+l2-.01;
-  if(d>mx){const k=mx/d;return{e:[s[0]+dx*k*l1/mx,s[1]+dy*k*l1/mx],h:[s[0]+dx*k,s[1]+dy*k]}}
-  const a=Math.atan2(dy,dx),c=Math.acos(Math.max(-1,Math.min(1,(l1*l1+d*d-l2*l2)/(2*l1*d))))*bend;
-  return{e:[s[0]+Math.cos(a+c)*l1,s[1]+Math.sin(a+c)*l1],h:tg}}
-// Joint positions for a pose. Ground is y=0 (up is negative y); the lowest point rests on the ground.
-function figPoints(p){
-  const H=[0,0],S=[Math.sin(p.t*Math.PI/180)*FL.torso,-Math.cos(p.t*Math.PI/180)*FL.torso];
-  const nk=[S[0]+Math.sin(p.t*Math.PI/180)*FL.neck,S[1]-Math.cos(p.t*Math.PI/180)*FL.neck];
-  const hd=[nk[0]+Math.sin(p.t*Math.PI/180)*FL.head,nk[1]-Math.cos(p.t*Math.PI/180)*FL.head];
-  const add=(a,b)=>[a[0]+b[0],a[1]+b[1]];
-  const kA=add(H,dv(p.la,FL.thigh)),fA=add(kA,dv(p.lak,FL.shin)),kB=add(H,dv(p.lb,FL.thigh)),fB=add(kB,dv(p.lbk,FL.shin));
-  let eA=add(S,dv(p.aa,FL.arm)),hA=add(eA,dv(p.aae,FL.fore)),eB=add(S,dv(p.ab,FL.arm)),hB=add(eB,dv(p.abe,FL.fore));
-  // toes: the foot sits at a right angle to the shin (in front view it points down)
-  const toe=(K,F)=>{const dx=F[0]-K[0],dy=F[1]-K[1],l=Math.hypot(dx,dy)||1;return p.v==="f"?[F[0]+dx/l*2,F[1]+dy/l*5]:[F[0]+dy/l*13,F[1]-dx/l*13]};
-  const pts={H,S,hd,kA,fA,kB,fB,eA,hA,eB,hB,tA:toe(kA,fA),tB:toe(kB,fB)};
-  // the body has thickness: each point rests on the floor by its own radius, so nothing sinks in or floats
-  const RAD={H:12,S:13.5,hd:11,kA:7,kB:7,fA:4.6,fB:4.6,tA:3.6,tB:3.6,eA:5,eB:5,hA:4.6,hB:4.6};
-  let low=-1e9;for(const k in pts){if(p.hp!=null&&/^[eh][AB]$/.test(k))continue;low=Math.max(low,pts[k][1]+RAD[k])}
-  const anc=pts[p.anc||"fA"],sx=-anc[0]+(p.ax||0),sy=-low-(p.up||0);
-  for(const k in pts)pts[k]=[pts[k][0]+sx,pts[k][1]+sy];
-  // hands planted on the floor (push-ups, planks): solve the elbow so the hand stays put
-  if(p.hp!=null){const g=ik(pts.S,[p.hp,-4.6],FL.arm,FL.fore,p.hb||-1);pts.eA=g.e;pts.hA=g.h;const g2=ik(pts.S,[p.hp+(p.hq||0),-4.6],FL.arm,FL.fore,p.hb||-1);pts.eB=g2.e;pts.hB=g2.h}
-  return pts;
-}
-const lerp=(a,b,k)=>a+(b-a)*k,ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
-function mixPose(a,b,k){const o={};for(const key in a)o[key]=typeof a[key]==="number"&&typeof b[key]==="number"?lerp(a[key],b[key],k):(k<.5?a[key]:b[key]);for(const key in b)if(!(key in o))o[key]=b[key];return o}
-const STAND=P({}),ARMS_UP=P({aa:180,aae:180,ab:180,abe:180});
-const SQ_LOW={t:38,la:82,lak:-22,lb:82,lbk:-22};
-// Each move: view ("s" side or "f" front), frames [pose, seconds to reach it], optional chair/floor props.
-const FIG={
-  squat:{v:"s",f:[[STAND,.9],[P({...SQ_LOW,aa:90,aae:90,ab:90,abe:90}),.9]]},
-  chair:{v:"s",chair:1,f:[[P({t:20,la:88,lak:0,lb:88,lbk:0,aa:15,aae:100,ab:15,abe:100}),1],[P({t:30,la:50,lak:-5,lb:50,lbk:-5,aa:15,aae:100,ab:15,abe:100}),.5],[P({aa:15,aae:100,ab:15,abe:100}),1]]},
-  oh_squat:{v:"s",f:[[ARMS_UP,.9],[P({...SQ_LOW,t:30,aa:170,aae:170,ab:170,abe:170}),.9]]},
-  squat_jump:{v:"s",f:[[P({...SQ_LOW,aa:-30,aae:-30,ab:-30,abe:-30}),.6],[P({aa:160,aae:160,ab:160,abe:160,up:22}),.35],[STAND,.35]]},
-  squat_reach:{v:"s",f:[[P({...SQ_LOW,aa:20,aae:20,ab:20,abe:20}),.9],[P({aa:180,aae:180,ab:180,abe:180,up:4}),.8]]},
-  sots:{v:"s",f:[[P({...SQ_LOW,t:25,aa:100,aae:30,ab:100,abe:30}),.9],[P({...SQ_LOW,t:25,aa:175,aae:175,ab:175,abe:175}),.9]]},
-  lunge_twist:{v:"s",f:[[STAND,.9],[P({t:5,la:70,lak:0,lb:-35,lbk:-80,aa:175,aae:175,ab:175,abe:175,anc:"fB",ax:-25}),1]]},
-  back_lunge:{v:"s",f:[[STAND,.9],[P({t:3,la:72,lak:0,lb:-30,lbk:-85,aa:10,aae:60,ab:10,abe:60}),1]]},
-  oh_reverse_lunge:{v:"s",f:[[ARMS_UP,.9],[P({t:3,la:72,lak:0,lb:-30,lbk:-85,aa:178,aae:178,ab:178,abe:178}),1]]},
-  lateral_lunge:{v:"f",f:[[P({la:-12,lak:-12,lb:12,lbk:12,aa:-8,aae:-8,ab:8,abe:8}),.9],[P({t:-8,la:-62,lak:-28,lb:28,lbk:28,aa:15,aae:40,ab:20,abe:40,anc:"fB",ax:20}),1]]},
-  oh_lateral_lunge:{v:"f",f:[[P({la:-12,lak:-12,lb:12,lbk:12,aa:-160,aae:-170,ab:160,abe:170}),.9],[P({t:-8,la:-62,lak:-28,lb:28,lbk:28,aa:-160,aae:-170,ab:160,abe:170,anc:"fB",ax:20}),1]]},
-  rdl:{v:"s",f:[[STAND,1],[P({t:80,la:12,lak:-4,lb:12,lbk:-4,aa:0,aae:0,ab:0,abe:0}),1.1]]},
-  push_press:{v:"s",f:[[P({aa:30,aae:170,ab:30,abe:170}),.7],[P({la:25,lak:-15,lb:25,lbk:-15,t:5,aa:30,aae:170,ab:30,abe:170}),.45],[P({aa:180,aae:180,ab:180,abe:180}),.6]]},
-  pushup:{v:"s",f:[[P({t:62,la:-62,lak:-62,lb:-62,lbk:-62,anc:"fA",ax:-60,hp:62,hb:1}),.9],[P({t:80,la:-80,lak:-80,lb:-80,lbk:-80,anc:"fA",ax:-60,hp:62,hb:1}),.9]]},
-  counterpush:{v:"s",counter:1,f:[[P({t:32,la:-32,lak:-32,lb:-32,lbk:-32,aa:90,aae:90,ab:90,abe:90,anc:"fA",ax:-40}),.9],[P({t:40,la:-40,lak:-40,lb:-40,lbk:-40,aa:150,aae:60,ab:150,abe:60,anc:"fA",ax:-40}),.9]]},
-  pushup_twist:{v:"s",f:[[P({t:62,la:-62,lak:-62,lb:-62,lbk:-62,anc:"fA",ax:-60,hp:62,hb:1}),.8],[P({t:80,la:-80,lak:-80,lb:-80,lbk:-80,anc:"fA",ax:-60,hp:62,hb:1}),.8],[P({t:62,la:-62,lak:-62,lb:-62,lbk:-62,anc:"fA",ax:-60,hp:62,hb:1}),.7],[P({t:62,la:-62,lak:-62,lb:-62,lbk:-62,anc:"fA",ax:-60,hp:62,hq:200,hb:1,ab:175,abe:180}),.8]]},
-  pike:{v:"s",f:[[P({t:135,la:-38,lak:-38,lb:-38,lbk:-38,anc:"fA",ax:-45,hp:52,hb:1}),.9],[P({t:155,la:-30,lak:-30,lb:-30,lbk:-30,anc:"fA",ax:-45,hp:52,hb:1}),.9]]},
-  superman:{v:"s",f:[[P({t:86,la:-92,lak:-92,lb:-92,lbk:-92,aa:96,aae:100,ab:96,abe:100,anc:"H"}),1],[P({t:80,la:-100,lak:-102,lb:-100,lbk:-102,aa:-112,aae:112,ab:-112,abe:112,anc:"H"}),1]]},
-  birddog:{v:"s",f:[[P({t:90,la:0,lak:-90,lb:0,lbk:-90,aa:0,aae:0,ab:0,abe:0,anc:"kA"}),1],[P({t:90,la:-88,lak:-88,lb:0,lbk:-90,aa:0,aae:0,ab:95,abe:95,anc:"kB"}),1]]},
-  burpee:{v:"s",f:[[STAND,.5],[P({...SQ_LOW,t:60,aa:0,aae:0,ab:0,abe:0}),.5],[P({t:66,la:-66,lak:-66,lb:-66,lbk:-66,anc:"fA",ax:-70,hp:50,hb:1}),.45],[P({...SQ_LOW,t:60,aa:0,aae:0,ab:0,abe:0}),.45],[P({aa:170,aae:170,ab:170,abe:170,up:16}),.45]]},
-  burpee_step:{v:"s",f:[[STAND,.6],[P({...SQ_LOW,t:60,aa:0,aae:0,ab:0,abe:0}),.7],[P({t:62,la:-62,lak:-62,lb:40,lbk:-20,anc:"fA",ax:-70,hp:50,hb:1}),.7],[P({t:66,la:-66,lak:-66,lb:-66,lbk:-66,anc:"fA",ax:-70,hp:50,hb:1}),.6],[P({t:62,la:-62,lak:-62,lb:40,lbk:-20,anc:"fA",ax:-70,hp:50,hb:1}),.6],[P({...SQ_LOW,t:60,aa:0,aae:0,ab:0,abe:0}),.6],[STAND,.7]]},
-  plank_reach:{v:"s",f:[[P({t:62,la:-62,lak:-62,lb:-62,lbk:-62,anc:"fA",ax:-60,hp:62,hb:1}),.9],[P({t:62,la:-62,lak:-62,lb:-62,lbk:-62,anc:"fA",ax:-60,hp:62,hq:200,hb:1,ab:-40,abe:-80}),.9]]},
-  side_plank:{v:"f",f:[[P({t:-62,la:62,lak:62,lb:58,lbk:58,aa:8,aae:8,ab:-5,abe:-5,anc:"fA",ax:70}),1.4],[P({t:-62,la:62,lak:62,lb:58,lbk:58,aa:8,aae:8,ab:-170,abe:-178,anc:"fA",ax:70}),1.4]]},
-  over_under:{v:"s",f:[[STAND,.6],[P({la:95,lak:0,aa:20,aae:40,ab:-20,abe:-10}),.6],[STAND,.5],[P({...SQ_LOW,t:55,aa:60,aae:60,ab:60,abe:60,ax:20}),.7],[STAND,.6]]},
-  march:{v:"s",f:[[P({la:60,lak:-10,aa:-25,aae:10,ab:25,abe:60}),.45],[P({lb:60,lbk:-10,aa:25,aae:60,ab:-25,abe:10,anc:"fA"}),.45]]},
-  jog:{v:"s",f:[[P({t:6,la:45,lak:-40,lb:-15,lbk:-60,aa:-30,aae:60,ab:30,abe:110,up:5}),.28],[P({t:6,lb:45,lbk:-40,la:-15,lak:-60,ab:-30,abe:60,aa:30,aae:110,up:5,anc:"fB"}),.28]]},
-  high_knees:{v:"s",f:[[P({la:85,lak:0,aa:-30,aae:70,ab:40,abe:120,up:4}),.25],[P({lb:85,lbk:0,ab:-30,abe:70,aa:40,aae:120,up:4,anc:"fA"}),.25]]},
-  jacks:{v:"f",f:[[P({la:-4,lak:-4,lb:4,lbk:4,aa:-6,aae:-6,ab:6,abe:6}),.35],[P({la:-22,lak:-22,lb:22,lbk:22,aa:-160,aae:-175,ab:160,abe:175,up:6}),.35]]},
-  step_jacks:{v:"f",f:[[P({la:-4,lak:-4,lb:4,lbk:4,aa:-6,aae:-6,ab:6,abe:6}),.55],[P({la:-28,lak:-28,lb:4,lbk:4,aa:-160,aae:-175,ab:160,abe:175}),.55],[P({la:-4,lak:-4,lb:4,lbk:4,aa:-6,aae:-6,ab:6,abe:6}),.55],[P({la:-4,lak:-4,lb:28,lbk:28,aa:-160,aae:-175,ab:160,abe:175,anc:"fA"}),.55]]},
-  climbers:{v:"s",f:[[P({t:62,la:70,lak:-40,lb:-62,lbk:-62,anc:"fB",ax:-60,hp:62,hb:1}),.3],[P({t:62,lb:70,lbk:-40,la:-62,lak:-62,anc:"fA",ax:-60,hp:62,hb:1}),.3]]},
-  walk:{v:"s",f:[[P({la:25,lak:5,lb:-20,lbk:-30,aa:-20,aae:-10,ab:20,abe:35}),.55],[P({lb:25,lbk:5,la:-20,lak:-30,ab:-20,abe:-10,aa:20,aae:35,anc:"fB"}),.55]]},
-  one_leg:{v:"s",f:[[P({lb:40,lbk:-60,aa:60,aae:60,ab:60,abe:60}),1.6],[P({lb:42,lbk:-58,aa:58,aae:62,ab:62,abe:58}),1.6]]},
-  floor_rise:{v:"s",f:[[STAND,.8],[P({...SQ_LOW,aa:90,aae:90,ab:90,abe:90}),.9],[P({t:8,la:112,lak:58,lb:112,lbk:58,aa:-20,aae:-10,ab:70,abe:90,anc:"H"}),1.1],[P({...SQ_LOW,aa:90,aae:90,ab:90,abe:90}),.9],[STAND,.9]]},
-  breathe:{v:"s",f:[[P({t:0,la:112,lak:58,lb:108,lbk:62,aa:30,aae:95,ab:30,abe:95,anc:"H"}),2.5],[P({t:-5,la:112,lak:58,lb:108,lbk:62,aa:34,aae:99,ab:34,abe:99,anc:"H"}),3]]},
-  hamstring:{v:"s",f:[[P({t:10,la:30,lak:30,lb:-5,lbk:-5,aa:10,aae:10,ab:10,abe:10}),1.5],[P({t:55,la:30,lak:30,lb:-5,lbk:-5,aa:30,aae:30,ab:30,abe:30}),1.5]]}
-};
-function figSVG(move,now){
-  const m=FIG[move]||FIG.march,n=m.f.length,tot=m.f.reduce((a,f)=>a+f[1],0);let tm=(now/1000)%tot,i=0;
-  while(tm>m.f[i][1]){tm-=m.f[i][1];i++}
-  const a=m.f[(i+n-1)%n][0],b=m.f[i][0],k=ease(Math.min(1,tm/(m.f[i][1]*.8)));
-  const p=figPoints({...mixPose(a,b,k),v:m.v});
-  // a rounded, solid figure: each body part is a tapered capsule
-  const cap=(A,B,r1,r2,fill)=>{const dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l,f=v=>v.toFixed(1);
-    return`<path d="M${f(A[0]+nx*r1)} ${f(A[1]+ny*r1)}L${f(B[0]+nx*r2)} ${f(B[1]+ny*r2)}L${f(B[0]-nx*r2)} ${f(B[1]-ny*r2)}L${f(A[0]-nx*r1)} ${f(A[1]-ny*r1)}Z" fill="${fill}"/><circle cx="${f(A[0])}" cy="${f(A[1])}" r="${r1}" fill="${fill}"/><circle cx="${f(B[0])}" cy="${f(B[1])}" r="${r2}" fill="${fill}"/>`};
-  const foot=(F,T,fill)=>cap(F,T,4.6,3.6,fill);
-  const far="url(#gFar)",near="url(#gNear)",skin="url(#gHead)",f=v=>v.toFixed(1);
-  let s=`<defs><linearGradient id="gNear" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d6a8"/><stop offset="1" stop-color="#d59a5c"/></linearGradient>
-  <linearGradient id="gFar" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a8805a"/><stop offset="1" stop-color="#7c5a3c"/></linearGradient>
-  <radialGradient id="gHead" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#f8dcb2"/><stop offset="1" stop-color="#cf9356"/></radialGradient>
-  <radialGradient id="gShadow"><stop offset="0" stop-color="rgba(0,0,0,.45)"/><stop offset="1" stop-color="rgba(0,0,0,0)"/></radialGradient></defs>`;
-  const cx=(p.fA[0]+p.fB[0]+p.H[0])/3;
-  s+=`<rect x="-130" y="0" width="260" height="15" fill="rgba(255,255,255,.04)"/><line x1="-130" y1="0" x2="130" y2="0" stroke="rgba(255,255,255,.14)" stroke-width="1.5"/>`;
-  s+=`<ellipse cx="${f(cx)}" cy="1" rx="62" ry="6" fill="url(#gShadow)"/>`;
-  if(m.chair)s+=`<g fill="none" stroke="rgba(255,255,255,.28)" stroke-width="4" stroke-linecap="round"><path d="M-62 -44 h34 M-58 -44 v44 M-30 -44 v44 M-60 -44 v-46"/></g>`;
-  if(m.counter)s+=`<g fill="none" stroke="rgba(255,255,255,.28)" stroke-width="4" stroke-linecap="round"><path d="M38 -90 h70 M100 -90 v90"/></g>`;
-  // far side first, then body, then near side
-  s+=cap(p.H,p.kB,9,6.5,far)+cap(p.kB,p.fB,6.5,4.6,far)+foot(p.fB,p.tB,far)+cap(p.S,p.eB,5.6,4.6,far)+cap(p.eB,p.hB,4.6,3.6,far)+`<circle cx="${f(p.hB[0])}" cy="${f(p.hB[1])}" r="4.4" fill="${far}"/>`;
-  const nk=[p.S[0]+(p.hd[0]-p.S[0])*.35,p.S[1]+(p.hd[1]-p.S[1])*.35];
-  s+=cap(p.H,p.S,12,13.5,near)+cap(p.S,nk,5,5,near)+`<circle cx="${f(p.hd[0])}" cy="${f(p.hd[1])}" r="11" fill="${skin}"/>`;
-  s+=cap(p.H,p.kA,9.5,6.8,near)+cap(p.kA,p.fA,6.8,4.8,near)+foot(p.fA,p.tA,near)+cap(p.S,p.eA,6,4.8,near)+cap(p.eA,p.hA,4.8,3.8,near)+`<circle cx="${f(p.hA[0])}" cy="${f(p.hA[1])}" r="4.6" fill="${near}"/>`;
-  return s;
-}
-// One animation loop for whatever figures are on screen (elements with data-fig="<move>")
-let figRaf=0;
-function figLoop(now){figRaf=0;const els=document.querySelectorAll("[data-fig]");if(!els.length)return;
-  els.forEach(el=>{if(el.offsetParent!==null||el.closest("#mover"))el.innerHTML=figSVG(el.dataset.fig,now)});
-  figRaf=requestAnimationFrame(figLoop)}
-function figStart(){if(!figRaf)figRaf=requestAnimationFrame(figLoop)}
-const figBox=(move,cls="")=>`<svg class="fig ${cls}" viewBox="-130 -180 260 196" data-fig="${move}" aria-label="How to do it"></svg>`;
+/* ---------- Demonstrations: short clips of real people, stored with the app so they play with no signal ---------- */
+// Sources (all free to use in an app): US Marine Corps fitness videos (public domain),
+// Pexels (Pexels licence). Moves without a clip yet show their name and the spoken cue.
+// The chair stand uses the squat clip: it is the same motion, down to a chair.
+const CLIPS={march:"march",chair:"squat",one_leg:"one_leg",pushup:"pushup",squat:"squat",lunge_twist:"lunge_twist",superman:"superman",lateral_lunge:"lateral_lunge"};
+const PH='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>';
+function figBox(move,cls=""){
+  if(CLIPS[move])return`<video class="clip ${cls}" src="clips/${CLIPS[move]}.mp4" autoplay muted loop playsinline preload="auto" disablepictureinpicture aria-label="How to do it"></video>`;
+  return`<div class="ph">${PH}<div>${MV[move]?esc(MV[move].n):""}</div></div>`}
+function figStart(){document.querySelectorAll("video.clip").forEach(v=>{v.muted=true;if(v.paused){const p=v.play();if(p&&p.catch)p.catch(()=>{})}})}
 
 /* ---------- Movement (Restore) ---------- */
 // The program follows the order of Peter's own Max Workouts book: a starting test, Max's 3-week getting-started
@@ -1046,15 +948,15 @@ const figBox=(move,cls="")=>`<svg class="fig ${cls}" viewBox="-130 -180 260 196"
 // Peter's week: 5 days on, Thursday and Sunday off.
 const MV={
   squat:{n:"Air squats",h:"Feet shoulder-width, sit back and down, chest up, stand tall.",j:["knee","hip"],e:"chair"},
-  chair:{n:"Chair sit-to-stand",h:"Sit down to a chair and stand up, hands off your knees.",j:[]},
+  chair:{n:"Chair sit-to-stand",h:"Chair behind you, arms crossed on your chest. Sit back and down like this squat until you touch the chair, then stand all the way up.",j:[]},
   oh_squat:{n:"Overhead squats",h:"Arms straight overhead (hold a towel wide), squat down, stand tall.",j:["knee","shoulder"],e:"squat"},
   squat_jump:{n:"Squat jumps",h:"Squat down, jump up, land softly into the next squat.",j:["knee","ankle"],e:"squat"},
   squat_reach:{n:"Squat to reach",h:"Squat down, then drive up and reach both arms high.",j:["knee"],e:"chair"},
   sots:{n:"Deep squat press",h:"Stay low in the squat and press your arms overhead, then back to your shoulders.",j:["knee","shoulder"],e:"squat"},
-  lunge_twist:{n:"Lunge, reach and twist",h:"Step forward into a lunge, reach up and twist toward your front leg. Switch legs.",j:["knee"],e:"back_lunge"},
+  lunge_twist:{n:"Lunge, reach and twist",h:"Step forward into a lunge and reach one arm high. Next step, lunge and turn your chest toward the front leg. Switch legs each step, like the video.",j:["knee"],e:"back_lunge"},
   back_lunge:{n:"Backward lunges",h:"Step back into a lunge, back knee toward the floor, push back up. Switch legs.",j:["knee"],e:"chair"},
   oh_reverse_lunge:{n:"Overhead backward lunge and twist",h:"Arms overhead, step back into a lunge and twist over the front leg.",j:["knee","shoulder"],e:"back_lunge"},
-  lateral_lunge:{n:"Side lunge and reach",h:"Step wide to one side, sit into that hip, reach down. Switch sides.",j:["knee","hip"],e:"step_jacks"},
+  lateral_lunge:{n:"Side lunge",h:"Step wide to one side, sit back into that hip, other leg straight, push back up. Switch sides.",j:["knee","hip"],e:"step_jacks"},
   oh_lateral_lunge:{n:"Overhead side lunges",h:"Arms overhead, step wide and sit into one hip. Switch sides.",j:["knee","hip","shoulder"],e:"lateral_lunge"},
   rdl:{n:"Hip hinge (Romanian deadlift)",h:"Soft knees, push your hips back with a flat back, then squeeze up tall.",j:["back"],e:"birddog"},
   push_press:{n:"Dip and press",h:"Hands at your shoulders, small knee dip, drive up and press overhead.",j:["shoulder"],e:"squat"},
@@ -1062,21 +964,21 @@ const MV={
   counterpush:{n:"Counter push-ups",h:"Hands on a counter, body straight, chest to the edge, push away.",j:[]},
   pushup_twist:{n:"Push-up with a twist",h:"One push-up, then turn and reach one arm to the sky. Switch sides.",j:["shoulder","wrist"],e:"counterpush"},
   pike:{n:"Pike push-ups",h:"Hips high in an upside-down V, bend your elbows to bring your head toward the floor.",j:["shoulder","wrist"],e:"counterpush"},
-  superman:{n:"Superman pulls",h:"Face down, lift chest, arms and legs, pull your elbows back to your ribs, reach long again.",j:["back"],e:"birddog"},
+  superman:{n:"Superman",h:"Lie face down, arms reaching forward. Lift your arms, chest and legs a little off the floor, then lower. One leg at a time is fine, as he does.",j:["back"],e:"birddog"},
   birddog:{n:"Bird dog",h:"On hands and knees, reach the opposite arm and leg long. Switch sides.",j:[]},
   burpee:{n:"Burpees (no push-up)",h:"Squat, hands down, jump your feet back, jump them in, stand and reach up.",j:["knee","wrist","back"],e:"burpee_step"},
   burpee_step:{n:"Step-back burpees",h:"Squat, hands down, step back one foot at a time, step in, stand up.",j:["wrist"],e:"squat"},
   plank_reach:{n:"Plank reach under and twist",h:"In a high plank, reach one arm under and through, then open it to the sky. Switch.",j:["shoulder","wrist"],e:"birddog"},
   side_plank:{n:"Side plank",h:"On one hand or elbow, body in a straight line, lift your hips. Switch halfway.",j:["shoulder","wrist"],e:"birddog"},
   over_under:{n:"Over and under",h:"Step high over an imaginary fence, then squat low and duck under it.",j:["knee","hip"],e:"march"},
-  march:{n:"March in place",h:"Easy pace. Lift your knees, swing your arms.",j:[]},
+  march:{n:"March in place",h:"Go slower than the video: an easy march, not a run. Lift your knees, swing your arms.",j:[]},
   jog:{n:"Jog in place",h:"Light and quick on the balls of your feet.",j:["knee","ankle"],e:"march"},
   high_knees:{n:"High knees",h:"Run in place, knees up to hip height, arms pumping.",j:["knee","hip"],e:"march"},
   jacks:{n:"Jumping jacks",h:"Jump feet wide and arms up, jump back in.",j:["knee","ankle"],e:"step_jacks"},
   step_jacks:{n:"Step jacks",h:"Step one foot out as your arms go up, step back in. Switch sides.",j:[]},
   climbers:{n:"Mountain climbers",h:"In a high plank, drive one knee to your chest, then the other, quickly.",j:["wrist","shoulder","hip"],e:"march"},
   walk:{n:"Brisk walk",h:"Easy to moderate: you can talk, but not sing.",j:[]},
-  one_leg:{n:"One-leg stand",h:"Stand on one leg, hands wherever helps, eyes on a point ahead.",j:[]},
+  one_leg:{n:"One-leg stand",h:"Stand near a chair. Lift one foot; resting it on the other leg like him is fine. Eyes on a point ahead, arms wherever help.",j:[]},
   floor_rise:{n:"Sit to the floor and stand",h:"Lower yourself to sit on the floor, then stand up, using as little support as you can.",j:[]},
   breathe:{n:"Slow breathing",h:"Sit tall. In through the nose for four, out for six.",j:[]},
   hamstring:{n:"Hamstring stretch",h:"One heel forward, hinge at the hips, gentle stretch. Switch halfway.",j:[]}
@@ -1099,8 +1001,7 @@ const nextMonday=d=>{const m=dayStart(d);m.setDate(m.getDate()+((8-m.getDay())%7
 function where(now=new Date()){const M=mv();if(!M.cycleStart)return{state:"test"};
   const cs=new Date(M.cycleStart+"T00:00:00");if(dayStart(now)<cs)return{state:"before",starts:cs,cycle:M.cycle};
   const wk=Math.floor((dayStart(now)-cs)/(7*864e5));
-  if(wk>=3)return{state:"retest",cycle:M.cycle};
-  return{state:"on",cycle:M.cycle,week:wk};
+  return{state:"on",cycle:M.cycle,week:wk%3,weeks:wk,round:Math.floor(wk/3)+1};
 }
 function activePains(){const M=mv(),now=Date.now(),o=[];for(const j in M.pain){const r=(M.pain[j]||[]).filter(t=>now-t<14*864e5);if(r.length)o.push([j,r.length])}return o}
 function swapFor(id){const pains=activePains().map(p=>p[0]);let m=id,g=0;while(g++<4&&MV[m]&&MV[m].e&&MV[m].j.some(j=>pains.includes(j)))m=MV[m].e;return m}
@@ -1109,14 +1010,13 @@ const RS=(sec,next,part="Rest")=>({id:"rest",sec,part,nextId:swapFor(next)});
 function circuit(moves,rounds,work,rest,label,note){const ph=[];
   for(let r=0;r<rounds;r++){moves.forEach((m,i)=>ph.push(W(m,work,`${label} · round ${r+1} of ${rounds}`,{note})));if(r<rounds-1)ph.push(RS(rest,moves[0],"Rest between rounds"))}
   return ph}
-const coolDown=()=>[W("hamstring",60,"Cool-down"),W("breathe",60,"Cool-down")];
+const coolDown=()=>[W("walk",60,"Cool-down",{note:"Walk slowly around the room."}),W("breathe",60,"Cool-down")];
 function session(code,week){const A=mv().adj,rest=v=>Math.max(20,v+A.rest),rnd=(v,lo=1)=>Math.max(lo,v+A.rounds);
   if(code==="TEST")return{code,name:"Starting test",kind:"test",phases:[
-    W("march",60,"Warm up",{note:"Easy, just get warm."}),W("chair",30,"Test 1 of 5",{note:"Count how many times you stand up in 30 seconds."}),RS(45,"pushup"),
-    W("pushup",60,"Test 2 of 5",{note:"As many good push-ups as you can in a row. Count them. Stop when your form breaks."}),RS(60,"one_leg"),
-    {...W("one_leg",30,"Test 3 of 5",{note:"Left leg. Count the seconds you hold it, up to 30."}),id:"one_leg"},RS(15,"one_leg"),
-    {...W("one_leg",30,"Test 4 of 5",{note:"Right leg. Count the seconds you hold it, up to 30."}),id:"one_leg"},RS(20,"floor_rise"),
-    {...W("floor_rise",60,"Test 5 of 5",{note:"Sit down to the floor and stand up. Start at 10. Take off 1 for each hand, knee or forearm you use, ½ for a wobble."}),id:"floor_rise"},
+    W("march",60,"Warm up",{note:"Easy, just get warm."}),W("chair",30,"Test 1 of 4",{note:"Count how many times you stand up in 30 seconds."}),RS(45,"pushup"),
+    W("pushup",60,"Test 2 of 4",{note:"As many good push-ups as you can in a row. Count them. Stop when your form breaks."}),RS(60,"one_leg"),
+    {...W("one_leg",30,"Test 3 of 4",{note:"Left leg. Count the seconds you hold it, up to 30."}),id:"one_leg"},RS(15,"one_leg"),
+    {...W("one_leg",30,"Test 4 of 4",{note:"Right leg. Count the seconds you hold it, up to 30."}),id:"one_leg"},
     W("breathe",60,"Done",{note:"Breathe. Then enter your numbers."})]};
   if(code==="AR")return{code,name:"Easy walk (active recovery)",kind:"walk",phases:[W("walk",45*60,"Active recovery",{note:"40 to 60 minutes, easy to moderate. Keep going past the bell if you like."})]};
   if(code[0]==="B"){const n=+code[1],dw=DWU[n-1],rounds=rnd([2,3,3][week]||3);
@@ -1124,10 +1024,10 @@ function session(code,week){const A=mv().adj,rest=v=>Math.max(20,v+A.rest),rnd=(
   if(code==="1A"||code==="1B"||code==="1C"){
     const warm=code==="1A"?DWU[0]:code==="1B"?DWU[1]:DWU[2],wu=warm.map(m=>W(m,30,"Dynamic warm-up",{note:"Light and easy, 6 to 8 reps."}));
     if(code==="1C"){const rounds=rnd(10,4),c=circuit(["superman","pushup","burpee"],1,40,0,"",null);const ph=[];
-      for(let r=0;r<rounds;r++)["superman","pushup","burpee"].forEach(m=>ph.push(W(m,40,`Workout 1-C · round ${r+1} of ${rounds}`,{note:"Keep moving, no rest. 8 superman pulls, 10 push-ups, 12 burpees each round if you can."})));
+      for(let r=0;r<rounds;r++)["superman","pushup","burpee"].forEach(m=>ph.push(W(m,40,`Workout 1-C · round ${r+1} of ${rounds}`,{note:"Keep moving, no rest. 8 supermans, 10 push-ups, 12 burpees each round if you can."})));
       return{code,name:"Max workout 1-C",kind:"strength",phases:[...wu,RS(30,"superman","Get ready"),...ph,...coolDown()]}}
     const mv3=code==="1A"?["squat","pike","superman"]:["pushup","squat_jump","squat","back_lunge"];
-    const note=code==="1A"?"10 to 15 squats, 8 to 10 pike push-ups, 12 to 20 superman pulls.":"8 push-ups, 8 squat jumps, 8 squats, 8 backward lunges.";
+    const note=code==="1A"?"10 to 15 squats, 8 to 10 pike push-ups, 12 to 20 supermans.":"8 push-ups, 8 squat jumps, 8 squats, 8 backward lunges.";
     const core=code==="1A"?[RS(30,"plank_reach","Optional core"),W("plank_reach",40,"Core",{note:"10 each side."}),W("side_plank",40,"Core",{note:"Switch sides halfway."})]:[];
     return{code,name:`Max workout ${code}`,kind:"strength",phases:[...wu,RS(30,mv3[0],"Get ready"),...circuit(mv3,rnd(4,2),40,rest([60,50,40][week]||40),`Workout ${code}`,note),...core,...coolDown()]}}
   if(code.startsWith("C")){// Max interval cardio, no equipment
@@ -1148,6 +1048,7 @@ function todayPlan(now=new Date()){const w=where(now);
   if(w.state==="test"||w.state==="retest")return{w,s:session("TEST",0)};
   if(w.state==="before")return{w,s:null};
   const code=codeFor(w.cycle,w.week,now.getDay());return{w,s:code?session(code,w.week):null}}
+const wkLbl=w=>`${CYCLES[w.cycle].name} · week ${w.week+1} of 3${w.round>1?` · time ${w.round} through`:""}`;
 const sessSec=s=>s.phases.reduce((a,p)=>a+p.sec,0);
 function doneToday(){const k=dayKey();return mv().log.find(l=>l.full&&dayKey(new Date(l.t))===k)}
 function daysThisWeek(){const from=monday().getTime();return new Set(mv().log.filter(l=>l.full&&l.t>=from).map(l=>dayKey(new Date(l.t)))).size}
@@ -1156,7 +1057,7 @@ function daysThisWeek(){const from=monday().getTime();return new Set(mv().log.fi
 function renderMoveHome(){const {w,s}=todayPlan(),d=doneToday();
   $("doorMove").textContent=d?`Done today · ${d.name}`:s?`Today: ${s.name} · ${Math.round(sessSec(s)/60)} min`:w.state==="before"?`Week 1 starts ${w.starts.toLocaleDateString(undefined,{weekday:"long"})}`:"Rest day";
   $("moveLine").textContent=`${daysThisWeek()} of 5 days this week`;
-  $("moveWk").textContent=w.state==="on"?`${CYCLES[w.cycle].name} · week ${w.week+1} of 3`:w.state==="test"?"Starting test first":w.state==="retest"?"Test due":"";
+  $("moveWk").textContent=w.state==="on"?wkLbl(w):w.state==="test"?"Starting test first":w.state==="retest"?"Test due":"";
 }
 $("moveCard").onclick=()=>show("move");
 $("doorBasics").onclick=()=>{$("sheetBody").innerHTML=`<h2>Daily basics</h2><p class="note" style="text-align:center">Coming next, after Movement is working for you: water, protein at each meal, vegetables. A few taps a day, never a food log. Vitamins only after a blood test with your doctor.</p><button class="btn gold" data-close>Close</button>`;
@@ -1165,12 +1066,12 @@ $("doorBasics").onclick=()=>{$("sheetBody").innerHTML=`<h2>Daily basics</h2><p c
 /* Movement screen */
 let mvPick=null;
 function renderMove(){const {w,s:today}=todayPlan(),M=mv(),d=doneToday(),s=mvPick||today;
-  $("mvWhere").textContent=w.state==="on"?`${CYCLES[w.cycle].name} · week ${w.week+1} of 3`:w.state==="test"?"Start here":w.state==="retest"?`${CYCLES[w.cycle].name} done: test again`:"Ready";
+  $("mvWhere").textContent=w.state==="on"?wkLbl(w):w.state==="test"?"Start here":w.state==="retest"?`${CYCLES[w.cycle].name} done: test again`:"Ready";
   $("mvTodayLbl").textContent=d&&!mvPick?`Done today: ${d.name}.`:mvPick?"You chose":w.state==="test"?"Your starting test":"Today";
   if(s){$("mvTodayName").textContent=s.name;
     const moves=[...new Set(s.phases.filter(p=>p.id!=="rest").map(p=>p.id))];
     $("mvTodaySub").textContent=`${Math.round(sessSec(s)/60)} min · ${moves.map(m=>MV[m].n).join(", ")}`;
-    $("mvTodayFigs").innerHTML=moves.slice(0,8).map(m=>figBox(m,"mini")).join("");$("mvGo").hidden=false}
+    $("mvGo").hidden=false}
   else{$("mvTodayName").textContent=w.state==="before"?`Week 1 starts ${w.starts.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})}`:"Rest day";
     $("mvTodaySub").textContent=w.state==="before"?"Your test is saved. The easy walk is a good choice until then.":"Thursday and Sunday are your days off. An easy walk is always fine.";$("mvTodayFigs").innerHTML="";$("mvGo").hidden=true}
   $("mvOther").textContent=s?"Choose another session":"Do an easy walk or another session";
@@ -1179,14 +1080,14 @@ function renderMove(){const {w,s:today}=todayPlan(),M=mv(),d=doneToday(),s=mvPic
   if(M.adj.rounds)notes.push(`${M.adj.rounds>0?"+":""}${M.adj.rounds} round${Math.abs(M.adj.rounds)>1?"s":""}, from your feedback.`);
   pains.forEach(([j,n])=>notes.push(`${JOINTS.find(x=>x[0]===j)[1]}: gentler moves for 2 weeks.${n>=2?" It came up twice. Please have it checked by your doctor.":""}`));
   const fb=M.fb.slice(0,3).map(f=>f.how);
-  if(fb.length===3&&fb.every(h=>h==="easy")&&w.state==="on")notes.push(`<button class="btn ghost" id="mvUp" style="margin-top:8px">Move up to the next level now</button>`);
-  if(fb.length===3&&fb.every(h=>h==="hard")&&w.state==="on")notes.push(`<button class="btn ghost" id="mvRepeat" style="margin-top:8px">Repeat this 3-week cycle (Max's advice)</button>`);
+  const canUp=w.state==="on"&&w.weeks>=3&&M.cycle<CYCLES.length-1;
+  if(M.upNext)notes.push(`Moving up: take the test, then ${esc(CYCLES[Math.min(M.cycle+1,CYCLES.length-1)].name)} starts the Monday after.`);
+  else if(canUp&&fb.length===3&&fb.every(h=>h==="easy"))notes.push(`<p class="note" style="margin:6px 0 0">Your last 3 sessions felt too easy. You may be ready for the next level. Your call: staying here is fine too.</p><button class="btn ghost" id="mvUp" style="margin-top:8px">I'm ready: test and move up</button>`);
   $("mvAdj").innerHTML=notes.length?notes.map(n=>n.startsWith("<")?n:`<p class="note" style="margin:6px 0 0">${n}</p>`).join(""):`<p class="note" style="margin:0">After each session you say how it felt. Rest, rounds and moves adjust from your answers.</p>`;
   $("mvLevel").textContent=`${daysThisWeek()} of 5 days this week`;
   const t=M.tests[0];$("mvTestLine").textContent=t?markLine(t,M.tests[M.tests.length-1]):"Not done yet";
   $("mvLog").innerHTML=M.log.slice(0,10).map(l=>`<div class="night"><span style="flex:1">${esc(l.name)}${l.full?"":" (part)"}${l.how?` · ${({easy:"too easy",right:"just right",hard:"too hard"})[l.how]}`:""}</span><span class="muted">${new Date(l.t).toLocaleDateString(undefined,{month:"short",day:"numeric"})}</span><span class="h" style="width:56px">${fmt(l.sec)}</span></div>`).join("")||`<p class="muted small" style="padding:10px 0">Your sessions will show here.</p>`;
-  const up=$("mvUp");if(up)up.onclick=()=>{if(confirm("Finish this cycle now and take the test, then start the next level?")){M.cycleStart=dayKey(new Date(Date.now()-21*864e5));save();renderMove()}};
-  const rp=$("mvRepeat");if(rp)rp.onclick=()=>{if(confirm("Start this 3-week cycle again next Monday?")){M.cycleStart=dayKey(nextMonday(new Date()));M.fb=[];save();renderMove()}};
+  const up=$("mvUp");if(up)up.onclick=moveUp;
   figStart();
 }
 $("mvGo").onclick=()=>{const s=mvPick||todayPlan().s;if(s)startMove(s)};
@@ -1199,12 +1100,14 @@ $("mvPlanBtn").onclick=()=>{const w=where(),M=mv(),cyc=w.state==="on"||w.state==
   const wk=w.state==="on"?w.week:0;let h=`<h2>Your plan</h2><p class="note" style="text-align:center;margin-top:-6px">${esc(c.name)}${w.state==="on"?` · week ${wk+1} of 3`:""}. ${esc(c.about)}</p>`;
   for(const d of [1,2,3,4,5,6,0]){const code=codeFor(cyc,wk,d),s=code?session(code,wk):null;
     h+=`<div class="night" style="align-items:flex-start"><span style="width:44px;color:var(--gold)">${DAYS[d]}</span><span style="flex:1">${s?`${esc(s.name)} · ${Math.round(sessSec(s)/60)} min<div class="small muted">${[...new Set(s.phases.filter(p=>p.id!=="rest"&&p.part.indexOf("Cool")<0&&p.part.indexOf("Get warm")<0&&p.part.indexOf("warm-up")<0).map(p=>MV[p.id].n))].join(", ")}</div>`:"Off"}</span></div>`}
-  h+=`<p class="note">The order is Max's: starting test, the 3-week getting-started cycle, then Level I, then the test again. Each week: less rest between rounds. Your answers after each session adjust rest, rounds and moves.</p><button class="btn gold" data-close>Close</button>`;
-  $("sheetBody").innerHTML=h;$("sheet").dataset.kind="plan";$("sheet").classList.add("on");$("sheetBg").classList.add("on")};
+  h+=`<p class="note">The order is Max's: starting test, the 3-week getting-started cycle, then Level I. You stay on a level, going through its 3 weeks again and again, until your body is ready. The app may suggest moving up; you decide. Your answers after each session adjust rest, rounds and moves.</p>${w.state==="on"&&w.weeks>=3&&M.cycle<CYCLES.length-1&&!M.upNext?`<button class="btn ghost" id="planUp">I'm ready: test and move up</button>`:""}<button class="btn gold" data-close>Close</button>`;
+  $("sheetBody").innerHTML=h;$("sheet").dataset.kind="plan";$("sheet").classList.add("on");$("sheetBg").classList.add("on");const pu=$("planUp");if(pu)pu.onclick=moveUp};
 
+function moveUp(){if(!confirm("Take the test now, then start the next level next Monday?"))return;
+  const M=mv();M.upNext=true;save();mvPick=session("TEST",0);$("sheet").classList.remove("on");$("sheetBg").classList.remove("on");renderMove()}
 /* test results */
-const MK=[["stand","Chair stands in 30 s"],["push","Push-ups in a row"],["legL","One-leg stand, left (s)"],["legR","One-leg stand, right (s)"],["floor","Floor sit-and-stand score (0-10)"],["rhr","Resting heart rate (optional)"]];
-function markLine(a,first){const p=[`${a.stand??"–"} stands`,`${a.push??"–"} push-ups`,`balance ${Math.min(a.legL??0,a.legR??0)} s`,`floor ${a.floor??"–"}/10`];
+const MK=[["stand","Chair stands in 30 s"],["push","Push-ups in a row"],["legL","One-leg stand, left (s)"],["legR","One-leg stand, right (s)"],["rhr","Resting heart rate (optional)"]];
+function markLine(a,first){const p=[`${a.stand??"–"} stands`,`${a.push??"–"} push-ups`,`balance ${Math.min(a.legL??0,a.legR??0)} s`];
   return p.join(" · ")+(first&&first!==a?` (first test: ${first.stand??"–"} stands, ${first.push??"–"} push-ups)`:"")}
 function testForm(){
   $("sheetBody").innerHTML=`<h2>Your test numbers</h2>${MK.map(([k,l])=>`<div class="mk"><span>${l}</span><input type="number" inputmode="decimal" id="mk_${k}"></div>`).join("")}
@@ -1213,7 +1116,7 @@ function testForm(){
   $("mkSave").onclick=()=>{const r={t:Date.now()};let any=false;MK.forEach(([k])=>{const v=$("mk_"+k).value;if(v!==""){r[k]=+v;any=true}});
     if(any){const M=mv(),w=where();M.tests.unshift(r);
       if(w.state==="test")M.cycleStart=dayKey(nextMonday(new Date()));
-      else if(w.state==="retest"){M.cycle=Math.min(M.cycle+1,CYCLES.length-1);M.cycleStart=dayKey(nextMonday(new Date()));M.fb=[];M.adj={rest:0,rounds:0}}
+      else if(M.upNext){M.upNext=false;M.cycle=Math.min(M.cycle+1,CYCLES.length-1);M.cycleStart=dayKey(nextMonday(new Date()));M.fb=[];M.adj={rest:0,rounds:0}}
       save()}
     $("sheet").classList.remove("on");$("sheetBg").classList.remove("on");renderMove()};
 }
