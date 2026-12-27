@@ -373,6 +373,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
     </div>
     <div class="lbl">Recent</div>
     <div class="card" id="mvLog" style="padding-top:6px;padding-bottom:6px"></div>
+    <div id="mvBook" style="text-align:center;margin:10px 0 0;cursor:pointer"></div><input type="file" id="bookFile" accept=".json,application/json" style="display:none">
     <div id="mvSync" style="text-align:center;margin:10px 0 20px;cursor:pointer"></div>
   </div>
 </section>
@@ -1083,16 +1084,36 @@ function where(now=new Date()){const M=mv();if(!M.cycleStart)return{state:"test"
 }
 function activePains(){const M=mv(),now=Date.now(),o=[];for(const j in M.pain){const r=(M.pain[j]||[]).filter(t=>now-t<14*864e5);if(r.length)o.push([j,r.length])}return o}
 function hurtMoves(){const H=mv().hurt||{},now=Date.now(),o={};for(const m in H)if(now-H[m]<14*864e5)o[m]=H[m];return o}
+// Book pictures: the owner's own copy, loaded once from a private file and kept only on this phone (IndexedDB).
+// Only page numbers live in this public code; no pictures or book text.
+const BOOKPG={squat:[62],oh_squat:[64],lunge_twist:[70],oh_reverse_lunge:[71],oh_lateral_lunge:[72],lateral_lunge:[73],over_under:[74],pushup:[78],pushup_twist:[82],pike:[83],rdl:[89],push_press:[101],sots:[103],squat_jump:[106],burpee:[111],burpee_pu:[111],side_plank:[124],plank_reach:[127]};
+const BOOKSKIP={burpee:[5]};
+let BOOK=null;
+function bookDB(){return new Promise((ok,no)=>{const r=indexedDB.open("stillwaters-book",1);r.onupgradeneeded=()=>r.result.createObjectStore("p");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function bookGet(){try{const db=await bookDB();return await new Promise(ok=>{const q=db.transaction("p").objectStore("p").get("pack");q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})}catch(e){return null}}
+async function bookPut(v){const db=await bookDB();return new Promise((ok,no)=>{const t=db.transaction("p","readwrite");v===null?t.objectStore("p").delete("pack"):t.objectStore("p").put(v,"pack");t.oncomplete=()=>ok();t.onerror=()=>no(t.error)})}
+function bookPics(id){if(!BOOK||!BOOKPG[id])return[];const o=[];BOOKPG[id].forEach(pg=>(BOOK.pages[pg]||[]).forEach((u,i)=>{if(!(BOOKSKIP[id]||[]).includes(i))o.push(u)}));return o}
+function bookLine(){const el=$("mvBook");if(!el)return;el.innerHTML=BOOK?`<span class="muted small">Your book's pictures are on this phone ✓</span>`:`<span class="small" style="color:var(--gold)">Add your book's pictures ›</span>`}
+$("mvBook").onclick=()=>{if(BOOK){if(confirm("Remove your book's pictures from this phone? You can add them again any time.")){bookPut(null).then(()=>{BOOK=null;bookLine()})}}else $("bookFile").click()};
+$("bookFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{const j=JSON.parse(await f.text());if(j.kind!=="max-book-pictures"||!j.pages)throw 0;await bookPut(j);BOOK=j;bookLine();alert("Done. Your book's pictures now show first when you look through a workout.")}
+  catch(err){alert("That isn't the book pictures file. Pick the file called Max book pictures.")}};
+bookGet().then(v=>{BOOK=v;bookLine()});
 // Preview: read every move and watch its clip. No timer, nothing recorded.
 function lookThrough(s){if(!s)return;const ids=[];s.phases.forEach(p=>{if(p.id!=="rest"&&MV[p.id]&&!ids.includes(p.id))ids.push(p.id)});
-  let h=`<h2>${esc(s.name)}</h2><p class="note" style="text-align:center;margin-top:-6px;font-size:17px">About ${Math.round(sessSec(s)/60)} min. Just looking: nothing is timed or recorded. Tap a move to watch it.</p>
-  <div id="lkMedia" style="position:relative;border-radius:16px;overflow:hidden;background:#0b1020;aspect-ratio:16/10;margin-bottom:10px"><video id="lkVid" muted playsinline loop autoplay preload="auto" style="width:100%;height:100%;object-fit:contain"></video><div id="lkPh" class="muted" style="position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px"></div></div>`;
+  let h=`<h2>${esc(s.name)}</h2><p class="note" style="text-align:center;margin-top:-6px;font-size:17px">About ${Math.round(sessSec(s)/60)} min. Just looking: nothing is timed or recorded. Tap a move to see it. Tap the picture to see it again.</p>
+  <div id="lkMedia" style="position:sticky;top:0;z-index:3;border-radius:16px;overflow:hidden;background:#0b1020;aspect-ratio:16/10;margin-bottom:10px"><video id="lkVid" muted playsinline loop autoplay preload="auto" style="width:100%;height:100%;object-fit:contain"></video><img id="lkImg" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0b1020;display:none"><div id="lkCap" style="position:absolute;left:10px;bottom:8px;display:none;background:rgba(0,0,0,.6);color:#fff;border-radius:10px;padding:4px 10px;font-size:18px;font-weight:600"></div><div id="lkPh" class="muted" style="position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px"></div></div>`;
   ids.forEach((id,i)=>{const m=MV[id],n=s.phases.filter(p=>p.id===id),sec=n.reduce((a,p)=>a+p.sec,0);
     h+=`<div class="night lkRow" data-mv="${id}" style="align-items:flex-start;cursor:pointer"><span style="width:30px;color:var(--gold);font-size:20px">${i+1}</span><span style="flex:1"><b>${esc(m.n)}</b><div class="lkHow">${esc(m.h)}</div></span><span class="lkT muted" style="width:58px;text-align:right">${fmt(sec)}</span></div>`});
   h+=`<button class="btn gold" data-close>Close</button>`;
   $("sheetBody").innerHTML=h;$("sheet").dataset.kind="look";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
-  const v=$("lkVid"),ph=$("lkPh"),pick=id=>{$("sheetBody").querySelectorAll(".lkRow").forEach(r=>r.style.background=r.dataset.mv===id?"rgba(212,175,106,.12)":"");
-    const f=CLIPS[id];if(f){ph.style.display="none";v.style.display="";v.src=`clips/${f}.mp4`;v.play().catch(()=>{})}else{v.removeAttribute("src");v.style.display="none";ph.innerHTML=noClip(id).replace(PH,"");ph.style.display="flex"}};
+  const v=$("lkVid"),ph=$("lkPh"),im=$("lkImg"),cap=$("lkCap");let bt=null,cur=null;
+  const showClip=id=>{im.style.display="none";cap.style.display="none";const f=CLIPS[id];if(f){ph.style.display="none";v.style.display="";v.src=`clips/${f}.mp4`;v.play().catch(()=>{})}else{v.removeAttribute("src");v.style.display="none";ph.innerHTML=noClip(id).replace(PH,"");ph.style.display="flex"}};
+  const pick=id=>{cur=id;clearTimeout(bt);$("sheetBody").querySelectorAll(".lkRow").forEach(r=>r.style.background=r.dataset.mv===id?"rgba(212,175,106,.12)":"");
+    const pics=bookPics(id);if(!pics.length){showClip(id);return}
+    v.pause();v.style.display="none";ph.style.display="none";let i=0;
+    const step=()=>{if(cur!==id||!$("lkImg"))return;if(i>=pics.length){showClip(id);return}im.src=pics[i];im.style.display="";cap.textContent=`Book picture ${i+1} of ${pics.length}`;cap.style.display="";i++;bt=setTimeout(step,3000)};step()};
+  $("lkMedia").onclick=()=>{if(cur)pick(cur)};
   $("sheetBody").querySelectorAll(".lkRow").forEach(r=>r.onclick=()=>pick(r.dataset.mv));if(ids.length)pick(ids[0])}
 function swapFor(id){const pains=activePains().map(p=>p[0]),hm=hurtMoves();let m=id,g=0;
   while(g++<4&&MV[m]&&MV[m].e&&(hm[m]||MV[m].j.some(j=>pains.includes(j))))m=MV[m].e;return m}
