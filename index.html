@@ -934,7 +934,7 @@ document.addEventListener("click",e=>{if(e.target.closest("#sheet [data-close]")
 // Sources (all free to use in an app): US Marine Corps fitness videos (public domain),
 // Pexels (Pexels licence). Moves without a clip yet show their name and the spoken cue.
 // The chair stand uses the squat clip: it is the same motion, down to a chair.
-const CLIPS={march:"march",chair:"squat",one_leg:"one_leg",pushup:"pushup",squat:"squat",lunge_twist:"lunge_twist",superman:"superman",lateral_lunge:"lateral_lunge"};
+const CLIPS={plank:"plank",burpee_pu:"burpee",march:"march",chair:"squat",one_leg:"one_leg",pushup:"pushup",squat:"squat",lunge_twist:"lunge_twist",superman:"superman",lateral_lunge:"lateral_lunge"};
 const PH='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>';
 function figBox(move,cls=""){
   if(CLIPS[move])return`<video class="clip ${cls}" src="clips/${CLIPS[move]}.mp4" autoplay muted loop playsinline preload="auto" disablepictureinpicture aria-label="How to do it"></video>`;
@@ -942,7 +942,7 @@ function figBox(move,cls=""){
 function figStart(){document.querySelectorAll("video.clip").forEach(v=>{v.muted=true;if(v.paused){const p=v.play();if(p&&p.catch)p.catch(()=>{})}})}
 
 /* ---------- Movement (Restore) ---------- */
-// The program follows the order of Peter's own Max Workouts book: a starting test, Max's 3-week getting-started
+// A fitness test (our own baseline, not from the book), then the order of Peter's Max Workouts book: Max's 3-week getting-started
 // cycle (his dynamic warm-ups as the workout, easy walks for active recovery), then Level I, then the test again.
 // Bodyweight versions only (no equipment). Max's own text and pictures are not used here; cues are our own words.
 // Peter's week: 5 days on, Thursday and Sunday off.
@@ -980,6 +980,9 @@ const MV={
   walk:{n:"Brisk walk",h:"Easy to moderate: you can talk, but not sing.",j:[]},
   one_leg:{n:"One-leg stand",h:"Stand near a chair. Lift one foot; resting it on the other leg like him is fine. Eyes on a point ahead, arms wherever help.",j:[]},
   floor_rise:{n:"Sit to the floor and stand",h:"Lower yourself to sit on the floor, then stand up, using as little support as you can.",j:[]},
+  plank:{n:"Plank",h:"On your forearms and toes, body straight from head to heels, belly tight. Hold.",j:["shoulder","back"],e:"birddog"},
+  burpee_pu:{n:"Burpees with a push-up",h:"Squat, hands down, jump your feet back, one push-up, feet wide and back together, jump them in, stand up.",j:["knee","wrist","back"],e:"burpee_step"},
+  pulse:{n:"Pulse check",h:"Two fingers on the side of your neck, under the jaw.",j:[]},
   breathe:{n:"Slow breathing",h:"Sit tall. In through the nose for four, out for six.",j:[]},
   hamstring:{n:"Hamstring stretch",h:"One heel forward, hinge at the hips, gentle stretch. Switch halfway.",j:[]}
 };
@@ -1012,11 +1015,17 @@ function circuit(moves,rounds,work,rest,label,note){const ph=[];
   return ph}
 const coolDown=()=>[W("walk",60,"Cool-down",{note:"Walk slowly around the room."}),W("breathe",60,"Cool-down")];
 function session(code,week){const A=mv().adj,rest=v=>Math.max(20,v+A.rest),rnd=(v,lo=1)=>Math.max(lo,v+A.rounds);
-  if(code==="TEST")return{code,name:"Starting test",kind:"test",phases:[
-    W("march",60,"Warm up",{note:"Easy, just get warm."}),W("chair",30,"Test 1 of 4",{note:"Count how many times you stand up in 30 seconds."}),RS(45,"pushup"),
-    W("pushup",60,"Test 2 of 4",{note:"As many good push-ups as you can in a row. Count them. Stop when your form breaks."}),RS(60,"one_leg"),
-    {...W("one_leg",30,"Test 3 of 4",{note:"Left leg. Count the seconds you hold it, up to 30."}),id:"one_leg"},RS(15,"one_leg"),
-    {...W("one_leg",30,"Test 4 of 4",{note:"Right leg. Count the seconds you hold it, up to 30."}),id:"one_leg"},
+  if(code==="TEST")return{code,name:"Fitness test",kind:"test",phases:[
+    W("march",60,"Warm up",{note:"Easy, just get warm."}),W("squat",45,"Warm up",{note:"Slow and easy, about 10."}),RS(30,"pushup","Get ready"),
+    W("pushup",90,"Test 1 of 6",{note:"As many good push-ups as you can in a row. Count them. Stop when your form breaks."}),RS(60,"squat"),
+    W("squat",60,"Test 2 of 6",{note:"As many full squats as you can in 60 seconds. Count them."}),RS(60,"plank"),
+    W("plank",180,"Test 3 of 6",{note:"Hold as long as you can, up to 3 minutes. Note the time on the clock when your hips drop."}),RS(60,"one_leg"),
+    {...W("one_leg",30,"Test 4 of 6",{solo:1,note:"Left leg, EYES CLOSED, chair right beside you. Lift your foot, close your eyes, count the seconds until your foot touches down or you grab the chair, up to 30."}),id:"one_leg"},RS(15,"one_leg"),
+    {...W("one_leg",30,"Test 5 of 6",{solo:1,note:"Right leg, EYES CLOSED, chair right beside you. Lift your foot, close your eyes, count the seconds until your foot touches down or you grab the chair, up to 30."}),id:"one_leg"},RS(45,"burpee_pu"),
+    W("burpee_pu",120,"Test 6 of 6",{note:"As many as you can in 2 minutes, good form. Count them."}),
+    W("pulse",15,"Pulse right away",{solo:1,note:"Right now: two fingers on the side of your neck, under the jaw. Count the beats until the bell. Remember the number."}),
+    W("pulse",45,"Rest",{solo:1,note:"Stand or walk slowly. In 45 seconds, count your pulse again."}),
+    W("pulse",15,"Pulse after 1 minute",{solo:1,note:"Count the beats again until the bell. Remember this number too."}),
     W("breathe",60,"Done",{note:"Breathe. Then enter your numbers."})]};
   if(code==="AR")return{code,name:"Easy walk (active recovery)",kind:"walk",phases:[W("walk",45*60,"Active recovery",{note:"40 to 60 minutes, easy to moderate. Keep going past the bell if you like."})]};
   if(code[0]==="B"){const n=+code[1],dw=DWU[n-1],rounds=rnd([2,3,3][week]||3);
@@ -1100,15 +1109,17 @@ $("mvPlanBtn").onclick=()=>{const w=where(),M=mv(),cyc=w.state==="on"||w.state==
   const wk=w.state==="on"?w.week:0;let h=`<h2>Your plan</h2><p class="note" style="text-align:center;margin-top:-6px">${esc(c.name)}${w.state==="on"?` · week ${wk+1} of 3`:""}. ${esc(c.about)}</p>`;
   for(const d of [1,2,3,4,5,6,0]){const code=codeFor(cyc,wk,d),s=code?session(code,wk):null;
     h+=`<div class="night" style="align-items:flex-start"><span style="width:44px;color:var(--gold)">${DAYS[d]}</span><span style="flex:1">${s?`${esc(s.name)} · ${Math.round(sessSec(s)/60)} min<div class="small muted">${[...new Set(s.phases.filter(p=>p.id!=="rest"&&p.part.indexOf("Cool")<0&&p.part.indexOf("Get warm")<0&&p.part.indexOf("warm-up")<0).map(p=>MV[p.id].n))].join(", ")}</div>`:"Off"}</span></div>`}
-  h+=`<p class="note">The order is Max's: starting test, the 3-week getting-started cycle, then Level I. You stay on a level, going through its 3 weeks again and again, until your body is ready. The app may suggest moving up; you decide. Your answers after each session adjust rest, rounds and moves.</p>${w.state==="on"&&w.weeks>=3&&M.cycle<CYCLES.length-1&&!M.upNext?`<button class="btn ghost" id="planUp">I'm ready: test and move up</button>`:""}<button class="btn gold" data-close>Close</button>`;
+  h+=`<p class="note">First your fitness test, then Max's order: the 3-week getting-started cycle, then Level I. Take the test again whenever you like to see your progress. You stay on a level, going through its 3 weeks again and again, until your body is ready. The app may suggest moving up; you decide. Your answers after each session adjust rest, rounds and moves.</p>${w.state==="on"&&w.weeks>=3&&M.cycle<CYCLES.length-1&&!M.upNext?`<button class="btn ghost" id="planUp">I'm ready: test and move up</button>`:""}<button class="btn gold" data-close>Close</button>`;
   $("sheetBody").innerHTML=h;$("sheet").dataset.kind="plan";$("sheet").classList.add("on");$("sheetBg").classList.add("on");const pu=$("planUp");if(pu)pu.onclick=moveUp};
 
 function moveUp(){if(!confirm("Take the test now, then start the next level next Monday?"))return;
   const M=mv();M.upNext=true;save();mvPick=session("TEST",0);$("sheet").classList.remove("on");$("sheetBg").classList.remove("on");renderMove()}
 /* test results */
-const MK=[["stand","Chair stands in 30 s"],["push","Push-ups in a row"],["legL","One-leg stand, left (s)"],["legR","One-leg stand, right (s)"],["rhr","Resting heart rate (optional)"]];
-function markLine(a,first){const p=[`${a.stand??"–"} stands`,`${a.push??"–"} push-ups`,`balance ${Math.min(a.legL??0,a.legR??0)} s`];
-  return p.join(" · ")+(first&&first!==a?` (first test: ${first.stand??"–"} stands, ${first.push??"–"} push-ups)`:"")}
+const MK=[["push","Push-ups in a row"],["squat60","Squats in 60 s"],["plank","Plank hold (seconds)"],["legL","Eyes closed, left leg (s)"],["legR","Eyes closed, right leg (s)"],["burpee","Burpees in 2 min"],["p1","Pulse right away (beats in 15 s)"],["p2","Pulse after 1 min (beats in 15 s)"],["rhr","Resting heart rate (optional)"]];
+function markLine(a,first){const drop=a.p1!=null&&a.p2!=null?(a.p1-a.p2)*4:null;
+  const p=[`${a.push??"–"} push-ups`,`${a.squat60??a.stand??"–"} squats`,`plank ${a.plank??"–"} s`,`balance ${Math.min(a.legL??0,a.legR??0)} s`,`${a.burpee??"–"} burpees`];
+  if(drop!=null)p.push(`pulse drop ${drop}/min`);
+  return p.join(" · ")+(first&&first!==a?` (first test: ${first.push??"–"} push-ups, ${first.burpee??"–"} burpees)`:"")}
 function testForm(){
   $("sheetBody").innerHTML=`<h2>Your test numbers</h2>${MK.map(([k,l])=>`<div class="mk"><span>${l}</span><input type="number" inputmode="decimal" id="mk_${k}"></div>`).join("")}
   <button class="btn gold" id="mkSave">Save</button><button class="btn ghost" data-close>Later</button>`;
@@ -1159,7 +1170,7 @@ function bookWalk(){cancelBooked();if(!M.on||M.paused||M.s.kind!=="walk"||!AC||A
   mBooked.push(...bellAt("copper",3,false,AC.currentTime+Math.max(0,M.end-Date.now())/1000))}
 function showPhase(quiet){const p=M.s.phases[M.i],isRest=p.id==="rest",mid=isRest?p.nextId:p.id,m=MV[mid];
   $("mvPhase").textContent=p.part;$("mvName").textContent=isRest?(p.part==="Get ready"?"Get ready":"Rest"):m.n;
-  $("mvHow").textContent=isRest?`Next: ${m.n}`:(p.note?`${m.h} ${p.note}`:m.h);
+  $("mvHow").textContent=isRest?`Next: ${m.n}`:(p.solo?p.note:p.note?`${m.h} ${p.note}`:m.h);
   $("mvMedia").innerHTML=figBox(mid,isRest?"dim":"");figStart();
   const nx=M.s.phases[M.i+1];$("mvNext").textContent=nx?`Then: ${nx.id==="rest"?"rest":MV[nx.id].n}`:"Last one";
   if(!quiet){if(isRest){bell("wood",1,true);say(`${p.part==="Get ready"?"Get ready":"Rest"}. Next, ${m.n}.`)}
