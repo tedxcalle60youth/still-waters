@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src https://api.open-meteo.com; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src https://api.open-meteo.com https://script.google.com https://script.googleusercontent.com; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0c1222">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -373,6 +373,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
     </div>
     <div class="lbl">Recent</div>
     <div class="card" id="mvLog" style="padding-top:6px;padding-bottom:6px"></div>
+    <div id="mvSync" style="text-align:center;margin:10px 0 20px;cursor:pointer"></div>
   </div>
 </section>
 
@@ -491,7 +492,38 @@ function seed(){
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.presets){S=seed()}else{S={...seed(),...S,settings:{...seed().settings,...S.settings}}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert("This phone's storage is full, so the last change was not saved.")}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert("This phone's storage is full, so the last change was not saved.")}syncSoon()}
+// Private sync to Peter's own Google Sheet (only after he pastes his link). Sends only records that changed.
+// Works offline: nothing is lost, it sends when there is signal.
+let syncT=null,syncing=false;
+function syncSoon(){if(!S.sync||!S.sync.url)return;clearTimeout(syncT);syncT=setTimeout(syncNow,3000)}
+function syncRecords(){const out=[],from=Date.now()-90*864e5,M=S.move||{},pick=(o,ks)=>{const r={};ks.forEach(k=>{if(o[k]!==undefined)r[k]=o[k]});return r};
+  (M.log||[]).forEach(l=>{if(l.t>=from)out.push({id:l.id,t:l.t,type:l.code==="TEST"?"test run":"workout",data:pick(l,["name","code","sec","ran","full","real","browse","removed","reps","form","how","pain","hurt","note"])})});
+  (M.tests||[]).forEach(t=>{if(t.t>=from)out.push({id:"t-"+t.t,t:t.t,type:"test numbers",data:t})});
+  (S.log||[]).forEach(l=>{if(l.t>=from)out.push({id:"p-"+l.t,t:l.t,type:"practice",data:pick(l,["name","sec","full"])})});
+  const d=dayKey();out.push({id:"open-"+d,t:Date.now(),type:"app opened",data:{day:d}});
+  return out}
+async function syncNow(){const Y=S.sync;if(!Y||!Y.url||syncing||!navigator.onLine)return;Y.sent=Y.sent||{};
+  const todo=syncRecords().filter(r=>r.type==="app opened"?!Y.sent[r.id]:Y.sent[r.id]!==JSON.stringify(r.data));if(!todo.length)return;
+  syncing=true;try{const res=await fetch(Y.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({rows:todo.slice(0,100)})});
+    const j=await res.json();if(j&&j.ok){todo.slice(0,100).forEach(r=>Y.sent[r.id]=JSON.stringify(r.data));Y.sentAt=Date.now();if(j.lastRead)Y.lastRead=j.lastRead;Y.err="";
+      try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(todo.length>100)setTimeout(syncNow,500)}else Y.err="The Sheet didn't answer as expected."}
+  catch(e){Y.err="Couldn't reach your Sheet. It will try again."}finally{syncing=false;if(typeof cur!=="undefined"&&cur==="move")syncLine()}}
+addEventListener("online",syncNow);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syncNow()});
+function ago(t){if(!t)return"never";const d=new Date(t),today=dayKey(),k=dayKey(d),tm=d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
+  return k===today?`today ${tm}`:k===dayKey(new Date(Date.now()-864e5))?`yesterday ${tm}`:d.toLocaleDateString(undefined,{month:"short",day:"numeric"})}
+function syncLine(){const el=document.getElementById("mvSync");if(!el)return;const Y=S.sync;
+  if(!Y||!Y.url){el.innerHTML=`<span class="small" style="color:var(--gold)">Connect to Claude ›</span>`;return}
+  const pend=syncRecords().filter(r=>r.type==="app opened"?!(Y.sent||{})[r.id]:(Y.sent||{})[r.id]!==JSON.stringify(r.data)).length;
+  const lr=Y.lastRead?new Date(Y.lastRead).getTime():0,stale=lr&&Date.now()-lr>2*864e5;
+  el.innerHTML=`<span class="small muted">Sent to Claude: ${ago(Y.sentAt)}${pend?` · ${pend} waiting`:""}<br>Last read by Claude: ${lr?ago(lr):"not yet"}${stale?` <span style="color:#e9a06b">(more than 2 days ago)</span>`:""}${Y.err?`<br><span style="color:#e9a06b">${esc(Y.err)}</span>`:""}</span>`}
+function syncSetup(){const Y=S.sync||{};$("sheetBody").innerHTML=`<h2>Connect to Claude</h2><p class="note" style="text-align:center;margin-top:-6px;font-size:16px">Paste the link from your Google Sheet's Deploy step. Your workouts, test numbers and practice then go to your private Sheet, and Claude reads them each evening.</p>
+  <input id="syUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(Y.url||"")}" style="width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:16px;margin:8px 0">
+  <p class="small muted" id="syMsg"></p><button class="btn gold" id="sySave">Save and send now</button>${Y.url?`<button class="btn ghost" id="syOff">Stop sending</button>`:""}<button class="btn ghost" data-close>Close</button>`;
+  $("sheet").dataset.kind="sync";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
+  $("sySave").onclick=async()=>{const u=$("syUrl").value.trim();if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)){$("syMsg").textContent="That doesn't look like the link. It should start with https://script.google.com/macros/s/ and end with /exec.";return}
+    S.sync={...(S.sync||{}),url:u,sent:{},err:""};save();$("syMsg").textContent="Sending…";await syncNow();$("syMsg").textContent=S.sync.err||`Sent. Your Sheet has your data now.`;syncLine()};
+  const off=$("syOff");if(off)off.onclick=()=>{S.sync={};save();syncLine();$("sheet").classList.remove("on");$("sheetBg").classList.remove("on")}}
 {const b=S.presets.find(p=>p.name==="Breath work and aum chanting"&&p.stages.length===1&&p.stages[0].sec===600);if(b)b.stages=breathPreset().stages}
 save();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
@@ -1165,7 +1197,7 @@ function renderMove(){const {w,s:today}=todayPlan(),M=mv(),d=doneToday(),s=mvPic
   $("mvLog").querySelectorAll("[data-lid]").forEach(r=>r.onclick=()=>{const l=mv().log.find(x=>x.id===r.dataset.lid);if(!l)return;
     if(confirm(`Remove "${l.name}" (${new Date(l.t).toLocaleDateString(undefined,{month:"short",day:"numeric"})}) from your workouts? Use this if you didn't really train.`)){l.browse=true;l.removed=true;
       if(l.code==="TEST")mv().tests.forEach(t=>{if(testRunOf(t,mv().log)===l)t.browse=true});save();renderMove()}});
-  const up=$("mvUp");if(up)up.onclick=moveUp;
+  const up=$("mvUp");if(up)up.onclick=moveUp;syncLine();
   figStart();
 }
 $("mvGo").onclick=()=>{const s=mvPick||todayPlan().s;if(s)startMove(s)};
@@ -1231,6 +1263,7 @@ function testReport(t,prev){const v=k=>t[k]==null?null:+t[k],leg=v("legL")!=null
   <button class="btn ghost" id="trEdit">Enter numbers for a new test</button><button class="btn gold" data-close>Close</button>`;
   $("sheetBody").innerHTML=h;$("sheet").dataset.kind="report";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
   $("trEdit").onclick=()=>testForm()}
+$("mvSync").onclick=syncSetup;setTimeout(syncNow,2000);
 $("mvTestCard").onclick=()=>{const TT=mv().tests.filter(t=>!t.browse);TT.length?testReport(TT[0],TT[1]):testForm()};
 
 /* feedback after every session: it drives the next one */
