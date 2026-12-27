@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src https://api.open-meteo.com https://script.google.com https://script.googleusercontent.com; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://api.open-meteo.com https://script.google.com https://script.googleusercontent.com; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0c1222">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -374,7 +374,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
     </div>
     <div class="lbl">Recent</div>
     <div class="card" id="mvLog" style="padding-top:6px;padding-bottom:6px"></div>
-    <div id="mvBook" style="text-align:center;margin:10px 0 0;cursor:pointer"></div><input type="file" id="bookFile" accept=".json,application/json" style="display:none">
+    <div id="mvBook" style="text-align:center;margin:10px 0 0;cursor:pointer"></div>
     <div id="mvSync" style="text-align:center;margin:10px 0 20px;cursor:pointer"></div>
   </div>
 </section>
@@ -1092,8 +1092,8 @@ function where(now=new Date()){const M=mv();if(!M.cycleStart)return{state:"test"
 }
 function activePains(){const M=mv(),now=Date.now(),o=[];for(const j in M.pain){const r=(M.pain[j]||[]).filter(t=>now-t<14*864e5);if(r.length)o.push([j,r.length])}return o}
 function hurtMoves(){const H=mv().hurt||{},now=Date.now(),o={};for(const m in H)if(now-H[m]<14*864e5)o[m]=H[m];return o}
-// Book pictures: the owner's own copy, loaded once from a private file and kept only on this phone (IndexedDB).
-// Only page numbers live in this public code; no pictures or book text.
+// Book pictures: the owner's own copy. book/pictures.bin is locked (AES-256-GCM); only the owner has the code
+// that opens it, and it is never in this code. Once opened, the pictures are kept only on this phone (IndexedDB).
 const BOOKPG={squat:[62],oh_squat:[64],lunge_twist:[70],oh_reverse_lunge:[71],oh_lateral_lunge:[72],lateral_lunge:[73],over_under:[74],pushup:[78],pushup_twist:[82],pike:[83],rdl:[89],push_press:[101],sots:[103],squat_jump:[106],burpee:[111],burpee_pu:[111],side_plank:[124],plank_reach:[127]};
 const BOOKSKIP={burpee:[5]};
 let BOOK=null;
@@ -1102,10 +1102,17 @@ async function bookGet(){try{const db=await bookDB();return await new Promise(ok
 async function bookPut(v){const db=await bookDB();return new Promise((ok,no)=>{const t=db.transaction("p","readwrite");v===null?t.objectStore("p").delete("pack"):t.objectStore("p").put(v,"pack");t.oncomplete=()=>ok();t.onerror=()=>no(t.error)})}
 function bookPics(id){if(!BOOK||!BOOKPG[id])return[];const o=[];BOOKPG[id].forEach(pg=>(BOOK.pages[pg]||[]).forEach((u,i)=>{if(!(BOOKSKIP[id]||[]).includes(i))o.push(u)}));return o}
 function bookLine(){const el=$("mvBook");if(!el)return;el.innerHTML=BOOK?`<span class="muted small">Your book's pictures are on this phone ✓</span>`:`<span class="small" style="color:var(--gold)">Add your book's pictures ›</span>`}
-$("mvBook").onclick=()=>{if(BOOK){if(confirm("Remove your book's pictures from this phone? You can add them again any time.")){bookPut(null).then(()=>{BOOK=null;bookLine()})}}else $("bookFile").click()};
-$("bookFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
-  try{const j=JSON.parse(await f.text());if(j.kind!=="max-book-pictures"||!j.pages)throw 0;await bookPut(j);BOOK=j;bookLine();alert("Done. Your book's pictures now show first when you look through a workout.")}
-  catch(err){alert("That isn't the book pictures file. Pick the file called Max book pictures.")}};
+async function bookUnlock(code){code=(code||"").trim().replace(/[\s"']/g,"");const b64=code.replace(/-/g,"+").replace(/_/g,"/");
+  const raw=Uint8Array.from(atob(b64+"=".repeat((4-b64.length%4)%4)),c=>c.charCodeAt(0));if(raw.length!==32)throw new Error("code");
+  const res=await fetch("book/pictures.bin",{cache:"no-store"});if(!res.ok)throw new Error("net");const buf=new Uint8Array(await res.arrayBuffer());
+  const key=await crypto.subtle.importKey("raw",raw,"AES-GCM",false,["decrypt"]);
+  let plain;try{plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:buf.slice(0,12),additionalData:new TextEncoder().encode("still-waters-book-v1")},key,buf.slice(12))}catch(e){throw new Error("code")}
+  const j=JSON.parse(new TextDecoder().decode(plain));if(j.kind!=="max-book-pictures")throw new Error("code");return j}
+$("mvBook").onclick=async()=>{if(BOOK){if(confirm("Remove your book's pictures from this phone? You can add them again any time.")){bookPut(null).then(()=>{BOOK=null;bookLine()})}return}
+  const code=prompt("Paste the code from Claude here, then tap OK.");if(!code)return;
+  $("mvBook").innerHTML='<span class="muted small">Adding your book\'s pictures…</span>';
+  try{const j=await bookUnlock(code);await bookPut(j);BOOK=j;bookLine();alert("Done. Your book's pictures now show in Look through it first, and for any move that has no video.")}
+  catch(e){bookLine();alert(e.message==="net"?"Couldn't reach the internet. Try again when you have a signal.":"That code didn't work. Copy the whole code from Claude and try again.")}};
 bookGet().then(v=>{BOOK=v;bookLine()});
 // Preview: read every move and watch its clip. No timer, nothing recorded.
 function lookThrough(s){if(!s)return;const ids=[];s.phases.forEach(p=>{if(p.id!=="rest"&&MV[p.id]&&!ids.includes(p.id))ids.push(p.id)});
