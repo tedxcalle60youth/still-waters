@@ -1021,7 +1021,7 @@ const coolDown=()=>[W("walk",60,"Cool-down",{note:"Walk slowly around the room."
 function session(code,week){const s=session0(code,week);if(s)s.phases.forEach((p,i)=>{if(p.id==="rest"&&!p.nextId){const n=s.phases.slice(i+1).find(q=>q.id!=="rest");p.nextId=n?n.id:"breathe"}});return s}
 function session0(code,week){const A=mv().adj,rest=v=>Math.max(20,v+A.rest),rnd=(v,lo=1)=>Math.max(lo,v+A.rounds);
   if(code==="TEST")return{code,name:"Fitness test",kind:"test",phases:[
-    W("march",60,"Warm up",{note:"Easy, just get warm."}),W("squat",45,"Warm up",{note:"Slow and easy, about 10."}),RS(30,"pushup","Get ready"),
+    W("march",60,"Warm-up, not counted",{note:"Easy, just get warm. Nothing to record yet."}),W("squat",45,"Warm-up, not counted",{note:"Slow and easy, about 10. Nothing to record yet."}),RS(30,"pushup","Get ready"),
     W("pushup",90,"Test 1 of 6",{note:"As many good push-ups as you can in a row. Count them. Stop when your form breaks."}),{...RS(60,"squat"),rec:["push"]},
     W("squat",60,"Test 2 of 6",{note:"As many full squats as you can in 60 seconds. Count them."}),{...RS(60,"plank"),rec:["squat60"]},
     W("plank",180,"Test 3 of 6",{note:"Hold as long as you can, up to 3 minutes. Note the time on the clock when your hips drop."}),{...RS(60,"one_leg"),rec:["plank"]},
