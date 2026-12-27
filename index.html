@@ -1099,9 +1099,9 @@ function swapFor(id){const pains=activePains().map(p=>p[0]),hm=hurtMoves();let m
 const W=(id,sec,part,extra={})=>({id:swapFor(id),orig:id,sec,part,...extra});
 const RS=(sec,next,part="Rest")=>({id:"rest",sec,part,nextId:swapFor(next)});
 function circuit(moves,rounds,work,rest,label,note){const ph=[];
-  const recOf=r=>[...new Set(moves)].map(m=>({k:`${swapFor(m)}.${r+1}`,l:`${MV[swapFor(m)].n}, round ${r+1}`}));
-  for(let r=0;r<rounds;r++){moves.forEach((m,i)=>ph.push(W(m,work,`${label} · round ${r+1} of ${rounds}`,{note})));
-    ph.push({...RS(r<rounds-1?rest:30,moves[0],r<rounds-1?"Rest between rounds":"Log your reps"),rec:recOf(r),...(r<rounds-1?{}:{nextId:null})})}
+  const recOf=r=>[...new Set(moves)].map(m=>({k:`${swapFor(m)}.${r+1}`,l:`${MV[swapFor(m)].n}, set ${r+1}`}));
+  for(let r=0;r<rounds;r++){moves.forEach((m,i)=>ph.push(W(m,work,`${label} · set ${r+1} of ${rounds}`,{note})));
+    ph.push({...RS(r<rounds-1?rest:30,moves[0],r<rounds-1?`Set ${r+1} done · enter your reps, then rest`:`Set ${r+1} done · enter your reps`),rec:recOf(r),...(r<rounds-1?{}:{nextId:null})})}
   return ph}
 const coolDown=()=>[W("walk",60,"Cool-down",{note:"Walk slowly around the room."}),W("breathe",60,"Cool-down")];
 function session(code,week){const s=session0(code,week);if(s)s.phases.forEach((p,i)=>{if(p.id==="rest"&&!p.nextId){const n=s.phases.slice(i+1).find(q=>q.id!=="rest");p.nextId=n?n.id:"breathe"}});return s}
@@ -1120,11 +1120,11 @@ function session0(code,week){const A=mv().adj,rest=v=>Math.max(20,v+A.rest),rnd=
     W("breathe",60,"Done",{rec:["p2"],note:"Breathe. You can check all your numbers at the end."})]};
   if(code==="AR")return{code,name:"Easy walk (active recovery)",kind:"walk",phases:[W("walk",45*60,"Active recovery",{note:"40 to 60 minutes, easy to moderate. Keep going past the bell if you like."})]};
   if(code[0]==="B"){const n=+code[1],dw=DWU[n-1],rounds=rnd([2,3,3][week]||3);
-    return{code,name:`Max dynamic warm-up #${n}`,kind:"strength",phases:[W("march",60,"Get warm"),...circuit(dw,Math.min(rounds,3),40,rest([60,50,40][week]||40),"Warm-up workout","6 to 8 reps at your own pace, smooth and controlled."),...coolDown()]}}
+    return{code,name:`Max dynamic warm-up #${n}`,kind:"strength",phases:[W("march",60,"Warm-up"),...circuit(dw,Math.min(rounds,3),40,rest([60,50,40][week]||40),"Workout","6 to 8 reps at your own pace, smooth and controlled."),...coolDown()]}}
   if(code==="1A"||code==="1B"||code==="1C"){
     const warm=code==="1A"?DWU[0]:code==="1B"?DWU[1]:DWU[2],wu=warm.map(m=>W(m,30,"Dynamic warm-up",{note:"Light and easy, 6 to 8 reps."}));
     if(code==="1C"){const rounds=rnd(10,4),c=circuit(["superman","pushup","burpee"],1,40,0,"",null);const ph=[];
-      for(let r=0;r<rounds;r++)["superman","pushup","burpee"].forEach(m=>ph.push(W(m,40,`Workout 1-C · round ${r+1} of ${rounds}`,{note:"Keep moving, no rest. 8 supermans, 10 push-ups, 12 burpees each round if you can."})));
+      for(let r=0;r<rounds;r++)["superman","pushup","burpee"].forEach(m=>ph.push(W(m,40,`Workout 1-C · set ${r+1} of ${rounds}`,{note:"Keep moving, no rest. 8 supermans, 10 push-ups, 12 burpees each round if you can."})));
       ph.push({...RS(30,"superman","Log your rounds"),nextId:null,rec:[{k:"rounds",l:"Rounds you finished"}]});
       return{code,name:"Max workout 1-C",kind:"strength",phases:[...wu,RS(30,"superman","Get ready"),...ph,...coolDown()]}}
     const mv3=code==="1A"?["squat","pike","superman"]:["pushup","squat_jump","squat","back_lunge"];
@@ -1194,9 +1194,13 @@ function renderMove(){const {w,s:today}=todayPlan(),M=mv(),d=doneToday(),s=mvPic
   const TT=M.tests.filter(t=>!t.browse),t=TT[0];$("mvTestLine").textContent=t?markLine(t,TT[TT.length-1]):"Not done yet";
   $("mvTestAct").textContent=t?"See your results":"Enter numbers";
   $("mvLog").innerHTML=M.log.filter(isReal).slice(0,10).map(l=>`<div class="night" data-lid="${l.id}" style="cursor:pointer"><span style="flex:1">${esc(l.name)}${l.full?"":" (stopped early)"}${l.how?` · ${({easy:"too easy",right:"just right",hard:"too hard"})[l.how]}`:""}</span><span class="muted">${new Date(l.t).toLocaleDateString(undefined,{month:"short",day:"numeric"})} · ${new Date(l.t).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</span><span class="h" style="width:56px">${fmt(l.sec)}</span></div>`).join("")||`<p class="muted small" style="padding:10px 0">Your sessions will show here.</p>`;
-  $("mvLog").querySelectorAll("[data-lid]").forEach(r=>r.onclick=()=>{const l=mv().log.find(x=>x.id===r.dataset.lid);if(!l)return;
-    if(confirm(`Remove "${l.name}" (${new Date(l.t).toLocaleDateString(undefined,{month:"short",day:"numeric"})}) from your workouts? Use this if you didn't really train.`)){l.browse=true;l.removed=true;
-      if(l.code==="TEST")mv().tests.forEach(t=>{if(testRunOf(t,mv().log)===l)t.browse=true});save();renderMove()}});
+  {const rm=M.log.filter(l=>l.removed);if(rm.length)$("mvLog").insertAdjacentHTML("beforeend",`<div class="night" id="mvRemoved" style="cursor:pointer"><span class="small muted" style="flex:1">Removed workouts (${rm.length}) ›</span></div>`)}
+  $("mvLog").querySelectorAll("[data-lid]").forEach(r=>r.onclick=()=>{const l=mv().log.find(x=>x.id===r.dataset.lid);if(l)entrySheet(l)});
+  if($("mvRemoved"))$("mvRemoved").onclick=()=>{const rm=mv().log.filter(l=>l.removed);
+    $("sheetBody").innerHTML=`<h2>Removed workouts</h2>`+rm.map(l=>`<div class="night"><span style="flex:1;font-size:16px">${esc(l.name)}<div class="small muted">${new Date(l.t).toLocaleDateString(undefined,{month:"short",day:"numeric"})} · ${new Date(l.t).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</div></span><button class="btn ghost" data-back="${l.id}" style="width:auto;margin:0;padding:8px 14px">Bring back</button></div>`).join("")+`<button class="btn gold" data-close>Close</button>`;
+    $("sheet").dataset.kind="removed";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
+    $("sheetBody").querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>{const l=mv().log.find(x=>x.id===b.dataset.back);if(!l)return;delete l.removed;delete l.browse;l.real=true;
+      if(l.code==="TEST")mv().tests.forEach(t=>{if(testRunOf(t,mv().log)===l)delete t.browse});save();$("sheet").classList.remove("on");$("sheetBg").classList.remove("on");renderMove()})};
   const up=$("mvUp");if(up)up.onclick=moveUp;syncLine();
   figStart();
 }
@@ -1210,7 +1214,7 @@ $("mvOther").onclick=()=>{const w=where(),M=mv(),cyc=w.state==="on"?w.cycle:M.cy
 $("mvPlanBtn").onclick=()=>{const w=where(),M=mv(),cyc=w.state==="on"||w.state==="retest"?w.cycle:M.cycle,c=CYCLES[cyc];
   const wk=w.state==="on"?w.week:0;let h=`<h2>Your plan</h2><p class="note" style="text-align:center;margin-top:-6px">${esc(c.name)}${w.state==="on"?` · week ${wk+1} of 3`:""}. ${esc(c.about)}</p>`;
   weekCodes(cyc,wk).forEach((code,i)=>{const s=session(code,wk),mark=w.state!=="on"?`${i+1}`:i<w.slot?"✓":i===w.slot?"Next":`${i+1}`;
-    h+=`<div class="night" style="align-items:flex-start;${s?"cursor:pointer":""}" ${s?`data-look="${code}"`:""}><span style="width:48px;color:var(--gold);font-size:17px">${mark}</span><span style="flex:1">${s?`<span style="font-size:18px;font-weight:600">${esc(s.name)} · ${Math.round(sessSec(s)/60)} min</span><div class="planSub muted">${[...new Set(s.phases.filter(p=>p.id!=="rest"&&p.part.indexOf("Cool")<0&&p.part.indexOf("Get warm")<0&&p.part.indexOf("warm-up")<0).map(p=>MV[p.id].n))].join(", ")}</div><div style="color:var(--gold);margin-top:4px;font-size:16px">Look through it ›</div>`:"Off"}</span></div>`});
+    h+=`<div class="night" style="align-items:flex-start;${s?"cursor:pointer":""}" ${s?`data-look="${code}"`:""}><span style="width:48px;color:var(--gold);font-size:17px">${mark}</span><span style="flex:1">${s?`<span style="font-size:18px;font-weight:600">${esc(s.name)} · ${Math.round(sessSec(s)/60)} min</span><div class="planSub muted">${[...new Set(s.phases.filter(p=>p.id!=="rest"&&p.part.indexOf("Cool")<0&&!/warm/i.test(p.part)).map(p=>MV[p.id].n))].join(", ")}</div><div style="color:var(--gold);margin-top:4px;font-size:16px">Look through it ›</div>`:"Off"}</span></div>`});
   h+=`<p class="note" style="font-size:16px">No fixed days: do the next session whenever you're ready, and rest whenever you need to. The aim is 5 sessions a week. First your fitness test, then Max's order: the 3-week getting-started cycle, then Level I. Take the test again whenever you like to see your progress. You stay on a level, going through its 3 weeks again and again, until your body is ready. The app may suggest moving up; you decide. Your answers after each session adjust rest, rounds and moves.</p>${w.state==="on"&&w.weeks>=3&&M.cycle<CYCLES.length-1&&!M.upNext?`<button class="btn ghost" id="planUp">I'm ready: test and move up</button>`:""}<button class="btn gold" data-close>Close</button>`;
   $("sheetBody").innerHTML=h;$("sheet").dataset.kind="plan";$("sheet").classList.add("on");$("sheetBg").classList.add("on");const pu=$("planUp");if(pu)pu.onclick=moveUp;
   $("sheetBody").querySelectorAll("[data-look]").forEach(r=>r.onclick=()=>lookThrough(session(r.dataset.look,wk)))};
@@ -1286,6 +1290,28 @@ function askFeedback(entry){
 }
 function movesOf(entry){if(!entry||!entry.code)return[];const s=session(entry.code,where().week||0);
   return s?[...new Set(s.phases.filter(p=>p.id!=="rest"&&MV[p.id]&&MV[p.id].e).map(p=>p.id))]:[]}
+function recsOf(e){if(e.recs)return e.recs;const rs=[];try{const s=session(e.code,0);(s?s.phases:[]).forEach(p=>(p.rec||[]).forEach(it=>{if(typeof it!=="string"&&!rs.some(x=>x.k===it.k))rs.push({k:it.k,l:it.l})}))}catch(x){}
+  Object.keys(e.reps||{}).forEach(k=>{if(!rs.some(x=>x.k===k))rs.push({k,l:k})});return rs}
+function numbersForm(e,then){const rs=recsOf(e);if(!rs.length){if(then)then();return}const R=e.reps||{},F=e.form||{};
+  let h=`<h2>Your numbers</h2><p class="note" style="text-align:center;margin-top:-6px;font-size:16px">${esc(e.name)} · ${new Date(e.t).toLocaleDateString(undefined,{month:"short",day:"numeric"})}. Fill in or fix any set. Leave a box empty if you don't know.</p>`;
+  let last="";rs.forEach(({k,l})=>{const set=(l.match(/set (\d+)/)||[])[1];if(set&&set!==last){last=set;h+=`<div class="lbl" style="margin-top:12px">Set ${set}</div>`}
+    h+=`<div class="mk"><span style="font-size:16px">${esc(set?l.replace(/, set \d+$/,""):l)}</span><input type="number" inputmode="decimal" data-nk="${k}" value="${R[k]??""}"></div>`});
+  h+=`<button class="btn gold" id="nfSave">Save</button><button class="btn ghost" data-close>${then?"Skip":"Cancel"}</button>`;
+  $("sheetBody").innerHTML=h;$("sheet").dataset.kind="numbers";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
+  const close=()=>{$("sheet").classList.remove("on");$("sheetBg").classList.remove("on")};
+  $("nfSave").onclick=()=>{const r={};$("sheetBody").querySelectorAll("[data-nk]").forEach(i=>{if(i.value!=="")r[i.dataset.nk]=+i.value});
+    if(Object.keys(r).length){e.reps=r;if(e.real===false&&!e.browse)e.real=true}else delete e.reps;save();close();renderMove();if(then)setTimeout(then,350)};
+  if(then)$("sheetBody").querySelector("[data-close]").addEventListener("click",()=>setTimeout(then,350),{once:true})}
+function entrySheet(l){const isT=l.code==="TEST",rs=recsOf(l);
+  $("sheetBody").innerHTML=`<h2>${esc(l.name)}</h2><p class="note" style="text-align:center;margin-top:-6px;font-size:16px">${new Date(l.t).toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})} · ${new Date(l.t).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})} · ${fmt(l.sec)}</p>
+  ${isT?`<button class="btn gold" id="enRes">See results</button>`:rs.length?`<button class="btn gold" id="enNum">Fill in or fix your numbers</button>`:""}
+  <button class="btn ghost" id="enDel">Remove: I didn't really train</button><button class="btn ghost" data-close>Close</button>`;
+  $("sheet").dataset.kind="entry";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
+  const close=()=>{$("sheet").classList.remove("on");$("sheetBg").classList.remove("on")};
+  if($("enNum"))$("enNum").onclick=()=>numbersForm(l);
+  if($("enRes"))$("enRes").onclick=()=>{const t=mv().tests.find(t=>!t.browse&&testRunOf(t,mv().log)===l);t?testReport(t,null):testForm()};
+  $("enDel").onclick=()=>{if(!confirm("Remove this from your workouts? It's hidden, not erased."))return;l.browse=true;l.removed=true;
+    if(isT)mv().tests.forEach(t=>{if(testRunOf(t,mv().log)===l)t.browse=true});save();close();renderMove()}}
 function applyFeedback(entry,how,pain,hurt=[],note=""){const M=mv();
   if(entry){entry.how=how||undefined;entry.pain=pain;if(hurt.length)entry.hurt=hurt;if(note)entry.note=note}
   M.hurt=M.hurt||{};hurt.forEach(m=>M.hurt[m]=Date.now());
@@ -1304,7 +1330,8 @@ function saveMove(){try{if(M.on)localStorage.setItem(MRUN,JSON.stringify({s:M.s,
 function logMove(full){const L=mv().log;let e=L.find(l=>l.id===M.logId);
   const done=M.s.phases.slice(0,M.i).reduce((a,p)=>a+p.sec,0)+(M.s.phases[M.i]?M.s.phases[M.i].sec-(M.paused?M.left:Math.max(0,(M.end-Date.now())/1000)):0);
   if(!e){e={id:M.logId,t:Date.now(),kind:M.s.kind,code:M.s.code,name:M.s.name,sec:0,full:false};L.unshift(e);mv().log=L.slice(0,2000)}
-  e.sec=Math.round(Math.max(e.sec,done));if(full)e.full=true;if(M.rec&&Object.keys(M.rec).length)e.reps={...M.rec};if(M.form&&Object.keys(M.form).length)e.form={...M.form};save();return e}
+  e.sec=Math.round(Math.max(e.sec,done));if(full)e.full=true;if(M.rec&&Object.keys(M.rec).length)e.reps={...M.rec};if(M.form&&Object.keys(M.form).length)e.form={...M.form};
+  if(!e.recs){const rs=[];M.s.phases.forEach(p=>(p.rec||[]).forEach(it=>{if(typeof it!=="string"&&!rs.some(x=>x.k===it.k))rs.push({k:it.k,l:it.l})}));if(rs.length)e.recs=rs}save();return e}
 function cancelBooked(){mBooked.forEach(o=>{try{o.disconnect()}catch(e){}});mBooked=[]}
 // a long walk: book the end bell on the sound engine's own clock, so it can ring with the screen locked
 function bookWalk(){cancelBooked();if(!M.on||M.paused||M.s.kind!=="walk"||!AC||AC.state!=="running")return;
@@ -1361,7 +1388,8 @@ function endMove(full,ring){clearInterval(mTick);cancelBooked();
   if(M.s.kind==="test"){show("move");testForm(M.rec);return}
   $("doneH").textContent=full?"Well done":"Good call";
   $("doneP").textContent=full?`${e.name} · ${fmt(e.sec)} · ${daysThisWeek()} of 5 days this week`:`Stopping when your body says so is the right decision, and it still counts. ${e.name} · ${fmt(e.sec)} · ${daysThisWeek()} of 5 days this week`;
-  $("done").classList.add("on");pendingFb=e;if(cur==="move")renderMove();
+  pendingFb=e;if(cur==="move")renderMove();
+  if(M.s.kind!=="walk"&&recsOf(e).length){show("move");numbersForm(e,()=>$("done").classList.add("on"))}else $("done").classList.add("on");
 }
 let pendingFb=null;
 $("doneBtn").addEventListener("click",()=>{if(pendingFb){const e=pendingFb;pendingFb=null;setTimeout(()=>askFeedback(e),350)}});
