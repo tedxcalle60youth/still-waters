@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-title" content="Discipleship">
+<title>Discipleship</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<script>
+// This page only gives the Home Screen icon its picture. It holds nothing from the guide, which stays private.
+// First visit: show the steps and change the address to "?open", so that is the address the icon saves.
+// Opened from the icon ("?open"): go straight to the guide.
+const GUIDE="https://claude.ai/artifact/GrwyP5RQsJPCXxF7YCJkPG";
+if(new URLSearchParams(location.search).has("open")||navigator.standalone)location.replace(GUIDE);
+else history.replaceState(null,"","?open");
+</script>
+<style>
+body{margin:0;background:#16324A;color:#FFF7E6;font:19px/1.45 -apple-system,system-ui,sans-serif}
+main{max-width:430px;margin:0 auto;padding:36px 24px 48px}
+img{display:block;width:120px;border-radius:27px;margin:0 auto 20px;box-shadow:0 8px 28px #0006}
+h1{font-size:27px;line-height:1.2;text-align:center;margin:0 0 22px}
+ol{margin:0 0 30px;padding-left:28px}
+li{margin:0 0 13px;padding-left:4px}
+a{display:block;text-align:center;padding:15px;border-radius:14px;border:2px solid #F7E3BC;color:#F7E3BC;text-decoration:none;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<img src="apple-touch-icon.png" alt="A path leading to the cross at sunrise">
+<h1>Put this picture on your Home Screen</h1>
+<ol>
+<li>Tap the <b>three dots (•••)</b> by the address bar, then <b>Share</b>.</li>
+<li>Scroll down and tap <b>Add to Home Screen</b>.</li>
+<li>Turn <b>Open as Web App</b> off (grey).</li>
+<li>Tap <b>Add</b>.</li>
+</ol>
+<a href="https://claude.ai/artifact/GrwyP5RQsJPCXxF7YCJkPG">Open my guide</a>
+</main>
+</body>
+</html>

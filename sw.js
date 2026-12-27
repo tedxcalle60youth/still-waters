@@ -7,6 +7,8 @@ self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.add
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener("fetch",e=>{
   const req=e.request;if(req.method!=="GET"||new URL(req.url).origin!==location.origin)return;
+  // The guide/ page is a separate Home Screen link: leave it to the network, or it would be saved as this app's own page.
+  if(new URL(req.url).pathname.startsWith(new URL("./guide/",self.registration.scope).pathname))return;
   if(req.mode==="navigate"){
     // Try for a fresh copy (so updates arrive), but never wait more than 3 seconds: then use the saved copy.
     e.respondWith(new Promise(done=>{
