@@ -802,15 +802,31 @@ $("sheetBody").addEventListener("click",e=>{
 /* ---------- Sound (made on the phone, no audio files) ---------- */
 let AC=null,master=null,amb=null;
 function audio(){
+  if(AC&&acStuck)rebuildAudio();
   if(!AC){try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
-    AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.connect(AC.destination);
+    AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.connect(AC.destination);acStuck=false;
     // whenever the sound engine comes back, book the ending bell again on its (possibly paused) clock
-    AC.onstatechange=()=>{if(AC.state==="running"&&R.on&&!R.paused){bookEndBell();if($("rHint").textContent.startsWith("Tap"))$("rHint").textContent=""}}}
-  if(AC.state!=="running"&&AC.state!=="closed"){try{AC.resume().catch(()=>{})}catch(e){}}return AC;
+    const me=AC;AC.onstatechange=()=>{if(me!==AC||AC.state!=="running")return;
+      if(R.on&&!R.paused){bookEndBell();if($("rHint").textContent.startsWith("Tap"))$("rHint").textContent=""}
+      if(M.on&&!M.paused)bookWalk()}}
+  if(AC.state!=="running"&&AC.state!=="closed"){try{AC.resume().catch(()=>{})}catch(e){}watchStuck()}return AC;
 }
 // iPhone can silently stop the sound engine (state "interrupted" or "suspended": screen lock, a call, a notification,
 // another app's sound). Wake it again on every touch and whenever the app comes back to the front.
-function wakeAudio(){if(AC&&AC.state!=="running"&&AC.state!=="closed"&&!(R.on&&R.paused)){try{AC.resume().catch(()=>{})}catch(e){}}}
+// Sometimes iPhone leaves it stuck for good (a known Safari fault): then the next touch builds a fresh one.
+let acStuck=false;
+function heldPaused(){return (R.on&&R.paused)}
+function watchStuck(){const c=AC;setTimeout(()=>{if(c===AC&&AC.state!=="running"&&!heldPaused())acStuck=true},700)}
+function rebuildAudio(){
+  const old=AC;AC=null;master=null;keep=null;endBook=null;mBooked=[];amb=null;
+  try{old&&old.close()}catch(e){}
+  audio();if(R.on||M.on)keepAwake(true);
+}
+function wakeAudio(e){
+  if(!AC||AC.state==="running"||AC.state==="closed"||heldPaused())return;
+  if(acStuck&&e&&e.isTrusted){rebuildAudio();return}   // only inside a real touch, so iPhone lets the new one play
+  try{AC.resume().catch(()=>{})}catch(err){}watchStuck();
+}
 document.addEventListener("pointerdown",wakeAudio,true);document.addEventListener("touchend",wakeAudio,true);
 const CFG={
   copper:{f:285,p:[[1,1],[2.71,.55],[5.08,.28],[8.3,.12],[12.1,.05]],d:53,beat:1.0035,att:.02},
@@ -835,7 +851,7 @@ function bellAt(sound,n,soft,t){
 }
 function bell(sound,n,soft){
   if(!n)return;audio();
-  if(AC.state!=="running"){AC.resume().then(()=>bellNow(sound,n,soft),()=>{});return}
+  if(AC.state!=="running"){const c=AC;AC.resume().then(()=>{if(c===AC)bellNow(sound,n,soft)},()=>{acStuck=true});watchStuck();return}
   bellNow(sound,n,soft);
 }
 function bellNow(sound,n,soft){const vol=S.settings.vol*(soft?.55:1),t=AC.currentTime+.05;
