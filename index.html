@@ -1386,8 +1386,11 @@ function logMove(full){const L=mv().log;let e=L.find(l=>l.id===M.logId);
   if(!e.recs){const rs=[];M.s.phases.forEach(p=>(p.rec||[]).forEach(it=>{if(typeof it!=="string"&&!rs.some(x=>x.k===it.k))rs.push({k:it.k,l:it.l})}));if(rs.length)e.recs=rs}save();return e}
 function cancelBooked(){mBooked.forEach(o=>{try{o.disconnect()}catch(e){}});mBooked=[]}
 // a long walk: book the end bell on the sound engine's own clock, so it can ring with the screen locked
-function bookWalk(){cancelBooked();if(!M.on||M.paused||M.s.kind!=="walk"||!AC||AC.state!=="running")return;
-  mBooked.push(...bellAt("copper",3,false,AC.currentTime+Math.max(0,M.end-Date.now())/1000))}
+// Any walk over 10 minutes also gets a halfway signal (time only), booked the same way: a bright double bell.
+function bookWalk(){cancelBooked();M.halfBooked=null;if(!M.on||M.paused||!AC||AC.state!=="running")return;
+  const p=M.s.phases[M.i],now=Date.now();
+  if(p&&p.id==="walk"&&p.sec>600){const half=M.end-p.sec*500;if(half>now+1000){mBooked.push(...bellAt("bell",2,false,AC.currentTime+(half-now)/1000));M.halfBooked=M.i}}
+  if(M.s.kind==="walk")mBooked.push(...bellAt("copper",3,false,AC.currentTime+Math.max(0,M.end-now)/1000))}
 function showPhase(quiet){const p=M.s.phases[M.i],isRest=p.id==="rest",mid=isRest?p.nextId:p.id,m=MV[mid];
   $("mvPhase").textContent=p.part;$("mvName").textContent=isRest?(p.part==="Get ready"||p.part.startsWith("Log")?p.part:"Rest"):m.n;
   $("mvHow").textContent=isRest?`Next: ${m.n}`:(p.solo?p.note:p.note?`${m.h} ${p.note}`:m.h);
@@ -1415,11 +1418,13 @@ function startMove(s){audio();say(" ");
 function mvTickFn(){if(!M.on)return;const now=Date.now();
   while(!M.paused&&now>=M.end){const pp=M.s.phases[M.i];if(pp&&pp.id!=="rest")M.ran=(M.ran||0)+Math.max(0,pp.sec-(M.skipLeft||0));M.skipLeft=0;M.i++;if(M.i>=M.s.phases.length)return endMove(true,now-M.end<60000);
     if(M.s.phases[M.i].part.startsWith("Cool"))logMove(true);
-    M.end+=M.s.phases[M.i].sec*1000;showPhase(now-M.end+M.s.phases[M.i].sec*1000>20000);logMove(false);saveMove()}
+    M.end+=M.s.phases[M.i].sec*1000;showPhase(now-M.end+M.s.phases[M.i].sec*1000>20000);logMove(false);saveMove();bookWalk()}
   const p=M.s.phases[M.i],left=M.paused?M.left:Math.max(0,(M.end-now)/1000);
   $("mvTime").textContent=fmt(Math.ceil(left));$("mvBarI").style.width=`${100*(1-left/p.sec)}%`;
   if(!M.paused&&p.sec<=120&&left<=3.2&&left>0.3){const k=M.i+":"+Math.ceil(left);if(!M.said.has(k)){M.said.add(k);bell("wood",1,true)}}
-  if(p.id==="walk"&&!M.paused&&p.sec>600){const el=p.sec-left;for(let at=600;at<p.sec;at+=600){const k="w"+at;if(el>=at&&el-at<20&&!M.said.has(k)){M.said.add(k);say(`${at/60} minutes. Easy pace: talk, but not sing.`)}}}
+  if(p.id==="walk"&&!M.paused&&p.sec>600){const el=p.sec-left,hf=p.sec/2;
+    if(el>=hf&&!M.said.has("half"+M.i)){M.said.add("half"+M.i);if(el-hf<20){if(M.halfBooked!==M.i)bell("bell",2);say("Halfway. Turn around and head back.")}}
+    for(let at=600;at<p.sec;at+=600){if(Math.abs(at-hf)<60)continue;const k="w"+at;if(el>=at&&el-at<20&&!M.said.has(k)){M.said.add(k);say(`${at/60} minutes. Easy pace: talk, but not sing.`)}}}
 }
 function endMove(full,ring){clearInterval(mTick);cancelBooked();
   {const p=M.s.phases[M.i];if(p&&p.id!=="rest"&&M.i<M.s.phases.length){const left=M.paused?M.left:Math.max(0,(M.end-Date.now())/1000);M.ran=(M.ran||0)+Math.max(0,p.sec-left)}}
