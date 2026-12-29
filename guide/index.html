@@ -13,7 +13,8 @@
 // This page only gives the Home Screen icon its picture. It holds nothing from the guide, which stays private.
 // First visit: show the steps and change the address to "?open", so that is the address the icon saves.
 // Opened from the icon ("?open"): go straight to the guide.
-const GUIDE="https://claude.ai/artifact/GrwyP5RQsJPCXxF7YCJkPG";
+// "#no_universal_links" is Claude's own marker that tells the iPhone to stay in Safari instead of opening the Claude app.
+const GUIDE="https://claude.ai/artifact/GrwyP5RQsJPCXxF7YCJkPG#no_universal_links";
 if(new URLSearchParams(location.search).has("open")||navigator.standalone)location.replace(GUIDE);
 else history.replaceState(null,"","?open");
 </script>
@@ -37,7 +38,7 @@ a{display:block;text-align:center;padding:15px;border-radius:14px;border:2px sol
 <li>Turn <b>Open as Web App</b> off (grey).</li>
 <li>Tap <b>Add</b>.</li>
 </ol>
-<a href="https://claude.ai/artifact/GrwyP5RQsJPCXxF7YCJkPG">Open my guide</a>
+<a href="https://claude.ai/artifact/GrwyP5RQsJPCXxF7YCJkPG#no_universal_links">Open my guide</a>
 </main>
 </body>
 </html>
