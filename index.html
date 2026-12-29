@@ -1251,7 +1251,9 @@ function renderMove(){const {w,s:today}=todayPlan(),M=mv(),d=doneToday(),s=mvPic
   const TT=M.tests.filter(t=>!t.browse),t=TT[0];$("mvTestLine").textContent=t?markLine(t,TT[TT.length-1]):"Not done yet";
   $("mvTestAct").textContent=t?"See your results":"Enter numbers";
   $("mvLog").innerHTML=M.log.filter(isReal).slice(0,10).map(l=>`<div class="night" data-lid="${l.id}" style="cursor:pointer"><span style="flex:1">${esc(l.name)}${l.full?"":" (stopped early)"}${l.how?` · ${({easy:"too easy",right:"just right",hard:"too hard"})[l.how]}`:""}</span><span class="muted">${new Date(l.t).toLocaleDateString(undefined,{month:"short",day:"numeric"})} · ${new Date(l.t).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</span><span class="h" style="width:56px">${fmt(l.sec)}</span></div>`).join("")||`<p class="muted small" style="padding:10px 0">Your sessions will show here.</p>`;
+  $("mvLog").insertAdjacentHTML("beforeend",`<div class="night" id="mvAddWalk" style="cursor:pointer"><span class="small" style="flex:1;color:var(--gold)">Add a walk the app missed ›</span></div>`);
   {const rm=M.log.filter(l=>l.removed);if(rm.length)$("mvLog").insertAdjacentHTML("beforeend",`<div class="night" id="mvRemoved" style="cursor:pointer"><span class="small muted" style="flex:1">Removed workouts (${rm.length}) ›</span></div>`)}
+  $("mvAddWalk").onclick=addWalkSheet;
   $("mvLog").querySelectorAll("[data-lid]").forEach(r=>r.onclick=()=>{const l=mv().log.find(x=>x.id===r.dataset.lid);if(l)entrySheet(l)});
   if($("mvRemoved"))$("mvRemoved").onclick=()=>{const rm=mv().log.filter(l=>l.removed);
     $("sheetBody").innerHTML=`<h2>Removed workouts</h2>`+rm.map(l=>`<div class="night"><span style="flex:1;font-size:16px">${esc(l.name)}<div class="small muted">${new Date(l.t).toLocaleDateString(undefined,{month:"short",day:"numeric"})} · ${new Date(l.t).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</div></span><button class="btn ghost" data-back="${l.id}" style="width:auto;margin:0;padding:8px 14px">Bring back</button></div>`).join("")+`<button class="btn gold" data-close>Close</button>`;
@@ -1359,6 +1361,14 @@ function numbersForm(e,then){const rs=recsOf(e);if(!rs.length){if(then)then();re
   $("nfSave").onclick=()=>{const r={};$("sheetBody").querySelectorAll("[data-nk]").forEach(i=>{if(i.value!=="")r[i.dataset.nk]=+i.value});
     if(Object.keys(r).length){e.reps=r;if(e.real===false&&!e.browse)e.real=true}else delete e.reps;save();close();renderMove();if(then)setTimeout(then,350)};
   if(then)$("sheetBody").querySelector("[data-close]").addEventListener("click",()=>setTimeout(then,350),{once:true})}
+// A walk done without the app (or one the app lost): the owner adds the day and minutes by hand.
+function addWalkSheet(){const y=new Date(Date.now()-864e5),ds=`${y.getFullYear()}-${String(y.getMonth()+1).padStart(2,"0")}-${String(y.getDate()).padStart(2,"0")}`;
+  $("sheetBody").innerHTML=`<h2>Add a walk</h2><div class="mk" style="margin:10px 0"><span>Day</span><input type="date" id="awDay" value="${ds}"></div><div class="mk" style="margin:10px 0"><span>Minutes</span><input type="number" inputmode="numeric" id="awMin" placeholder="23"></div><button class="btn gold" id="awSave">Save walk</button><button class="btn ghost" data-close>Cancel</button>`;
+  $("sheet").dataset.kind="addwalk";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
+  $("awSave").onclick=()=>{const m=Math.round(+$("awMin").value),d=$("awDay").value;if(!(m>0&&m<=600)||!d){$("awMin").focus();return}
+    const [Y,Mo,D]=d.split("-").map(Number),t=new Date(Y,Mo-1,D,12,0).getTime();
+    mv().log.push({id:uid(),t,kind:"walk",code:"AR",name:"Easy walk (active recovery)",sec:m*60,ran:m*60,full:false,real:true,added:true});mv().log.sort((a,b)=>b.t-a.t);
+    save();$("sheet").classList.remove("on");$("sheetBg").classList.remove("on");renderMove()}}
 function entrySheet(l){const isT=l.code==="TEST",rs=recsOf(l);
   $("sheetBody").innerHTML=`<h2>${esc(l.name)}</h2><p class="note" style="text-align:center;margin-top:-6px;font-size:16px">${new Date(l.t).toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})} · ${new Date(l.t).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})} · ${fmt(l.sec)}</p>
   ${isT?`<button class="btn gold" id="enRes">See results</button>`:rs.length?`<button class="btn gold" id="enNum">Fill in or fix your numbers</button>`:""}
