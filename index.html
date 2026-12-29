@@ -833,10 +833,11 @@ const CFG={
   bowl:{f:196,p:[[1,1],[2.76,.45],[5.4,.22],[8.93,.1]],d:52,beat:1.004},
   bell:{f:523,p:[[1,1],[2,.5],[3,.25],[4.2,.18],[5.4,.1]],d:50,beat:1.002},
   gong:{f:98,p:[[1,1],[1.48,.6],[2.1,.5],[2.9,.3],[4.1,.2],[5.6,.12]],d:54,beat:1.006},
-  wood:{f:880,p:[[1,1],[2.4,.3]],d:.18,beat:1,att:.002}
+  wood:{f:880,p:[[1,1],[2.4,.3]],d:.18,beat:1,att:.002},
+  tick:{f:1320,p:[[1,1],[2,.35],[3,.15]],d:.45,beat:1,att:.002,boost:1.8}
 };
 function strike(t,type,vol){
-  const c=CFG[type];if(!c)return null;const out=AC.createGain();out.gain.value=vol*.28;out.connect(master);
+  const c=CFG[type];if(!c)return null;const out=AC.createGain();out.gain.value=vol*.28*(c.boost||1);out.connect(master);
   c.p.forEach(([r,a],i)=>[1,c.beat].forEach((b,j)=>{const o=AC.createOscillator(),g=AC.createGain();o.type="sine";o.frequency.value=c.f*r*b;const dec=c.d/(1+i*.35);
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a*(j?.5:1),t+(c.att||.012));g.gain.exponentialRampToValueAtTime(.0001,t+dec);o.connect(g);g.connect(out);o.start(t);o.stop(t+dec+.05)}));
   return out;
@@ -1020,13 +1021,20 @@ function playVid(){const v=$("mvVid");if(v.hidden||!v.getAttribute("src"))return
 // A move with no video loops the owner's book pictures, 3 s each, if they are on this phone.
 let mvPicT=null,mvPicMove=null;
 function stopPics(){clearInterval(mvPicT);mvPicT=null;mvPicMove=null;$("mvImg").hidden=true;$("mvCap").hidden=true}
-function showClip(move,dim){const v=$("mvVid"),ph=$("mvPh"),f=CLIPS[move],pics=f?[]:bookPics(move);
-  if(pics.length){if(mvPicMove===move){$("mvImg").classList.toggle("dim",!!dim);return}stopPics();try{v.pause()}catch(e){}v.hidden=true;ph.hidden=true;$("mvMedia").classList.remove("tap");
-    const im=$("mvImg"),cap=$("mvCap");let i=0;const step=()=>{im.src=pics[i%pics.length];cap.textContent=`Book picture ${i%pics.length+1} of ${pics.length}`;i++};
-    im.hidden=false;cap.hidden=false;im.classList.toggle("dim",!!dim);step();mvPicMove=move;mvPicT=setInterval(step,3000);return}
-  stopPics();
+// Book pictures in the workout: during a rest they loop for the move coming next; when a move starts they play
+// once, 2 s each, then its video (or keep looping where there is no video). Skipped if the rest just showed them.
+const PICSEC=2000;
+function showVid(move,dim){const v=$("mvVid"),ph=$("mvPh"),f=CLIPS[move];
   if(f){if(v.dataset.f!==f){v.dataset.f=f;v.src=`clips/${f}.mp4`}v.hidden=false;ph.hidden=true;v.classList.toggle("dim",!!dim);playVid()}
   else{try{v.pause()}catch(e){}v.hidden=true;$("mvMedia").classList.remove("tap");ph.hidden=false;ph.innerHTML=noClip(move)}}
+function showClip(move,dim){const v=$("mvVid"),ph=$("mvPh"),f=CLIPS[move],pics=bookPics(move),key=move+(dim?"|rest":"|go");
+  if(mvPicMove===key)return;
+  const fromRest=mvPicMove===move+"|rest";stopPics();
+  if(!pics.length||(fromRest&&f&&!dim)){showVid(move,dim);return}
+  const once=!dim&&!!f;try{v.pause()}catch(e){}v.hidden=true;ph.hidden=true;$("mvMedia").classList.remove("tap");
+  const im=$("mvImg"),cap=$("mvCap");let i=0;
+  const step=()=>{if(once&&i>=pics.length){stopPics();mvPicMove=key;showVid(move,dim);return}im.src=pics[i%pics.length];cap.textContent=`Book picture ${i%pics.length+1} of ${pics.length}`;i++};
+  im.hidden=false;cap.hidden=false;im.classList.toggle("dim",!!dim);step();mvPicMove=key;mvPicT=setInterval(step,PICSEC)}
 $("mvMedia").addEventListener("click",playVid);
 function tvApply(){const on=!!S.tv;$("mover").classList.toggle("tv",on);$("mvTv").classList.toggle("on",on);$("mvTv").textContent=on?"TV mode on":"TV mode"}
 $("mvTv").onclick=()=>{S.tv=!S.tv;save();tvApply();if(S.tv&&!S.tvTipped){S.tvTipped=1;save();
@@ -1148,7 +1156,7 @@ function lookThrough(s){if(!s)return;const ids=[];s.phases.forEach(p=>{if(p.id!=
   const pick=id=>{cur=id;clearTimeout(bt);$("sheetBody").querySelectorAll(".lkRow").forEach(r=>r.style.background=r.dataset.mv===id?"rgba(212,175,106,.12)":"");
     const pics=bookPics(id);if(!pics.length){showClip(id);return}
     v.pause();v.style.display="none";ph.style.display="none";let i=0;
-    const step=()=>{if(cur!==id||!$("lkImg"))return;if(i>=pics.length){if(CLIPS[id]){showClip(id);return}i=0}im.src=pics[i];im.style.display="";cap.textContent=`Book picture ${i+1} of ${pics.length}`;cap.style.display="";i++;bt=setTimeout(step,3000)};step()};
+    const step=()=>{if(cur!==id||!$("lkImg"))return;if(i>=pics.length){if(CLIPS[id]){showClip(id);return}i=0}im.src=pics[i];im.style.display="";cap.textContent=`Book picture ${i+1} of ${pics.length}`;cap.style.display="";i++;bt=setTimeout(step,PICSEC)};step()};
   $("lkMedia").onclick=()=>{if(cur)pick(cur)};
   $("sheetBody").querySelectorAll(".lkRow").forEach(r=>r.onclick=()=>pick(r.dataset.mv));if(ids.length)pick(ids[0])}
 function swapFor(id){const pains=activePains().map(p=>p[0]),hm=hurtMoves();let m=id,g=0;
@@ -1390,6 +1398,20 @@ function applyFeedback(entry,how,pain,hurt=[],note=""){const M=mv();
   pain.forEach(j=>{M.pain[j]=[Date.now(),...(M.pain[j]||[])].slice(0,10)});save()}
 
 /* speaking: the phone's own voice, works offline */
+// Spoken cues are recorded clips played through the sound engine, so they follow the bells to AirPlay / the TV.
+// The phone's own speech voice stays on the phone speaker when mirroring, so it is only the fallback.
+let VOICE=null,VBUF={},vLoading=null;
+// decoded once, early, on a separate decoder so it needs no tap; the clips then play on the main sound engine
+function loadVoice(){if(vLoading)return vLoading;vLoading=(async()=>{try{if(!VOICE)VOICE=await (await fetch("voice/manifest.json")).json();
+  const dec=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,44100);
+  await Promise.all(Object.entries(VOICE).map(async([t,f])=>{if(VBUF[t])return;try{const ab=await (await fetch("voice/"+f)).arrayBuffer();VBUF[t]=await new Promise((ok,no)=>dec.decodeAudioData(ab,ok,no))}catch(e){}}))}catch(e){}vLoading=null})();return vLoading}
+setTimeout(loadVoice,1500);
+let vOuts=[];
+function speak(parts,waited){parts=parts.filter(Boolean);if(!parts.length)return;
+  if(!waited&&!parts.every(x=>VBUF[x])){const t0=Date.now();Promise.race([loadVoice(),new Promise(r=>setTimeout(r,2000))]).then(()=>{if(Date.now()-t0<2500)speak(parts,true)});return}
+  if(AC&&AC.state==="running"&&parts.every(x=>VBUF[x])){vOuts.forEach(o=>{try{o.stop()}catch(e){}});vOuts=[];try{speechSynthesis.cancel()}catch(e){}
+    let t=AC.currentTime+.05;parts.forEach(x=>{const b=VBUF[x],src=AC.createBufferSource(),g=AC.createGain();src.buffer=b;g.gain.value=Math.max(.35,S.settings.vol)*1.1;src.connect(g);g.connect(master);src.start(t);vOuts.push(src);t+=b.duration+.08});return}
+  say(parts.join(" "))}
 function say(t){try{if(!("speechSynthesis" in window)||!t)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=.95;speechSynthesis.speak(u)}catch(e){}}
 
 /* the player */
@@ -1425,10 +1447,10 @@ function showPhase(quiet){const p=M.s.phases[M.i],isRest=p.id==="rest",mid=isRes
   else{rb.innerHTML="";rb.dataset.i=""}
   $("mover").classList.toggle("rec",!!(p.rec&&p.rec.length>1));
   const nx=M.s.phases[M.i+1];$("mvNext").textContent=nx?`Then: ${nx.id==="rest"?"rest":MV[nx.id].n}`:"Last one";
-  if(!quiet){if(isRest){bell("wood",1,true);say(`${p.part==="Get ready"?"Get ready":"Rest"}. Next, ${m.n}.`)}
-    else{bell("wood",2,true);const pv=M.s.phases[M.i-1];say(pv&&pv.id==="rest"&&pv.nextId===mid?"Go":p.hard?`Hard. ${m.n}`:m.n)}}
+  if(!quiet){if(isRest){bell("wood",1,true);speak([p.part==="Get ready"?"Get ready. Next,":"Rest. Next,",m.n])}
+    else{bell("wood",2,true);const pv=M.s.phases[M.i-1];speak(pv&&pv.id==="rest"&&pv.nextId===mid?["Go"]:p.hard?["Hard.",m.n]:[m.n])}}
 }
-function startMove(s){audio();say(" ");
+function startMove(s){audio();say(" ");loadVoice();
   Object.assign(M,{on:true,s,i:0,end:Date.now()+s.phases[0].sec*1000,paused:false,left:0,logId:uid(),said:new Set(),rec:{},form:{},ran:0,skipLeft:0});
   $("mover").classList.add("on");$("mvPause").textContent="Pause";bell("copper",1);showPhase(false);holdScreen();keepAwake(true);
   logMove(false);saveMove();bookWalk();clearInterval(mTick);mTick=setInterval(mvTickFn,250);mvTickFn()}
@@ -1438,10 +1460,10 @@ function mvTickFn(){if(!M.on)return;const now=Date.now();
     M.end+=M.s.phases[M.i].sec*1000;showPhase(now-M.end+M.s.phases[M.i].sec*1000>20000);logMove(false);saveMove();bookWalk()}
   const p=M.s.phases[M.i],left=M.paused?M.left:Math.max(0,(M.end-now)/1000);
   $("mvTime").textContent=fmt(Math.ceil(left));$("mvBarI").style.width=`${100*(1-left/p.sec)}%`;
-  if(!M.paused&&p.sec<=120&&left<=3.2&&left>0.3){const k=M.i+":"+Math.ceil(left);if(!M.said.has(k)){M.said.add(k);bell("wood",1,true)}}
+  if(!M.paused&&p.sec<=120&&left<=3.2&&left>0.3){const k=M.i+":"+Math.ceil(left);if(!M.said.has(k)){M.said.add(k);bell("tick",1)}}
   if(p.id==="walk"&&!M.paused&&p.sec>600){const el=p.sec-left,hf=p.sec/2;
-    if(el>=hf&&!M.said.has("half"+M.i)){M.said.add("half"+M.i);if(el-hf<20){if(M.halfBooked!==M.i)bell("bell",2);say("Halfway. Turn around and head back.")}}
-    for(let at=600;at<p.sec;at+=600){if(Math.abs(at-hf)<60)continue;const k="w"+at;if(el>=at&&el-at<20&&!M.said.has(k)){M.said.add(k);say(`${at/60} minutes. Easy pace: talk, but not sing.`)}}}
+    if(el>=hf&&!M.said.has("half"+M.i)){M.said.add("half"+M.i);if(el-hf<20){if(M.halfBooked!==M.i)bell("bell",2);speak(["Halfway. Turn around and head back."])}}
+    for(let at=600;at<p.sec;at+=600){if(Math.abs(at-hf)<60)continue;const k="w"+at;if(el>=at&&el-at<20&&!M.said.has(k)){M.said.add(k);speak([`${at/60} minutes.`,"Easy pace: talk, but not sing."])}}}
 }
 function endMove(full,ring){clearInterval(mTick);cancelBooked();
   {const p=M.s.phases[M.i];if(p&&p.id!=="rest"&&M.i<M.s.phases.length){const left=M.paused?M.left:Math.max(0,(M.end-Date.now())/1000);M.ran=(M.ran||0)+Math.max(0,p.sec-left)}}
@@ -1451,7 +1473,7 @@ function endMove(full,ring){clearInterval(mTick);cancelBooked();
   let verdict=nums||ratio>=0.5||(M.s.kind==="walk"&&(M.ran||0)>=300)?"real":(M.ran||0)<60?"browse":"ask";
   if(verdict==="real"){e.real=true;delete e.browse}else if(verdict==="browse"){e.real=false;e.browse=true}else{e.real=false}
   save();full=full&&verdict==="real";
-  if(full&&verdict==="real"&&M.s.kind!=="test"){const w=where();if(w.state==="on"&&M.s.code===weekCodes(w.cycle,w.week)[w.slot]){mv().pos=(mv().pos||0)+1;save()}}if(full&&ring){bell("copper",2);say("Well done.")}
+  if(full&&verdict==="real"&&M.s.kind!=="test"){const w=where();if(w.state==="on"&&M.s.code===weekCodes(w.cycle,w.week)[w.slot]){mv().pos=(mv().pos||0)+1;save()}}if(full&&ring){bell("copper",2);speak(["Well done."])}
   M.on=false;saveMove();releaseScreen();setTimeout(()=>{if(!M.on&&!R.on)keepAwake(false)},15000);
   $("mover").classList.remove("on");try{$("mvVid").pause()}catch(e){}stopPics();$("mvRec").innerHTML="";$("mvRec").dataset.i="";mvPick=null;
   if(verdict==="browse"){show("move");renderMove();return}
@@ -1481,7 +1503,7 @@ function restoreMove(){let r=null;try{r=JSON.parse(localStorage.getItem(MRUN))}c
   // finished while the app was closed: every part from here on ran to the end, so count it as done
   if(!M.paused&&Date.now()>=finish){for(let k=M.i;k<M.s.phases.length;k++)if(M.s.phases[k].id!=="rest")M.ran=(M.ran||0)+M.s.phases[k].sec;
     M.i=M.s.phases.length;M.end=finish;endMove(true,false);$("doneH").textContent="Session saved";return true}
-  audio();keepAwake(true);showPhase(true);$("mover").classList.add("on");$("mvPause").textContent=M.paused?"Resume":"Pause";
+  audio();keepAwake(true);loadVoice();showPhase(true);$("mover").classList.add("on");$("mvPause").textContent=M.paused?"Resume":"Pause";
   holdScreen();clearInterval(mTick);mTick=setInterval(mvTickFn,250);mvTickFn();return true}
 
 /* ---------- Opening quote ---------- */

@@ -1,0 +1,1 @@
+Spoken cues generated with Piper text-to-speech (MIT), voice en-us-libritts-high, trained on LibriTTS (CC BY 4.0, openslr.org/60).
