@@ -1095,6 +1095,11 @@ function mv(){const d={log:[],tests:[],fb:[],adj:{rest:0,rounds:0},pain:{},cycle
   if(S.move&&Array.isArray(S.move.log)&&!S.move.migr2){S.move.migr2=1;
     S.move.log.forEach(l=>{if(l.ran!==undefined||l.browse)return;let need=0;try{const ss=session(l.code,0);need=ss?sessSec(ss)*0.5:0}catch(e){}if(need&&(l.sec||0)<need){l.browse=true;l.real=false}});
     if(Array.isArray(S.move.tests))S.move.tests.forEach(t=>{const o=testRunOf(t,S.move.log);if(o&&o.browse)t.browse=true})}
+  // A walk that finished while the app was closed was wrongly hidden (Dec 2026): it reached the end but was counted as 0 s.
+  if(S.move&&Array.isArray(S.move.log)&&!S.move.migr3){S.move.migr3=1;const fixed=[];
+    const rl=l=>!l.browse&&(l.real===true||(l.real===undefined&&l.full));S.move.log.forEach(l=>{if(l.kind==="walk"&&!l.removed&&!rl(l)&&l.t>=new Date(2026,11,27).getTime()&&((l.full&&l.ran===0)||(l.ran||0)>=300)){delete l.browse;l.real=true;if(!l.ran)l.ran=l.sec||0;else l.sec=l.ran;fixed.push(l)}});
+    if(fixed.length){try{const w=where(),last=S.move.log.filter(rl).sort((a,b)=>b.t-a.t)[0];
+      if(w.state==="on"&&last&&fixed.includes(last)&&weekCodes(w.cycle,w.week)[w.slot]===last.code)S.move.pos=(S.move.pos||0)+1}catch(e){}}}
   if(!S.move||!Array.isArray(S.move.log))S.move=d;for(const k in d)if(S.move[k]===undefined)S.move[k]=d[k];return S.move}
 const dayStart=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x};
 const monday=(d=new Date())=>{const m=dayStart(d);m.setDate(m.getDate()-((m.getDay()+6)%7));return m};
@@ -1357,10 +1362,12 @@ function numbersForm(e,then){const rs=recsOf(e);if(!rs.length){if(then)then();re
 function entrySheet(l){const isT=l.code==="TEST",rs=recsOf(l);
   $("sheetBody").innerHTML=`<h2>${esc(l.name)}</h2><p class="note" style="text-align:center;margin-top:-6px;font-size:16px">${new Date(l.t).toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})} · ${new Date(l.t).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})} · ${fmt(l.sec)}</p>
   ${isT?`<button class="btn gold" id="enRes">See results</button>`:rs.length?`<button class="btn gold" id="enNum">Fill in or fix your numbers</button>`:""}
+  ${l.kind==="walk"?`<div class="mk" style="margin:14px 0 4px"><span>How many minutes did you walk?</span><input type="number" inputmode="numeric" id="enMin" value="${Math.round((l.sec||0)/60)}"></div><button class="btn gold" id="enMinSave">Save minutes</button>`:""}
   <button class="btn ghost" id="enDel">Remove: I didn't really train</button><button class="btn ghost" data-close>Close</button>`;
   $("sheet").dataset.kind="entry";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
   const close=()=>{$("sheet").classList.remove("on");$("sheetBg").classList.remove("on")};
   if($("enNum"))$("enNum").onclick=()=>numbersForm(l);
+  if($("enMinSave"))$("enMinSave").onclick=()=>{const m=Math.round(+$("enMin").value);if(!(m>0&&m<=600))return;l.sec=m*60;l.ran=m*60;l.real=true;delete l.browse;save();close();renderMove()};
   if($("enRes"))$("enRes").onclick=()=>{const t=mv().tests.find(t=>!t.browse&&testRunOf(t,mv().log)===l);t?testReport(t,null):testForm()};
   $("enDel").onclick=()=>{if(!confirm("Remove this from your workouts? It's hidden, not erased."))return;l.browse=true;l.removed=true;
     if(isT)mv().tests.forEach(t=>{if(testRunOf(t,mv().log)===l)t.browse=true});save();close();renderMove()}}
@@ -1430,7 +1437,8 @@ function endMove(full,ring){clearInterval(mTick);cancelBooked();
   {const p=M.s.phases[M.i];if(p&&p.id!=="rest"&&M.i<M.s.phases.length){const left=M.paused?M.left:Math.max(0,(M.end-Date.now())/1000);M.ran=(M.ran||0)+Math.max(0,p.sec-left)}}
   const exSec=M.s.phases.filter(p=>p.id!=="rest").reduce((a,p)=>a+p.sec,0),ratio=exSec?(M.ran||0)/exSec:0,nums=M.rec&&Object.keys(M.rec).length;
   const e=logMove(full);e.ran=Math.round(M.ran||0);
-  let verdict=nums||ratio>=0.5?"real":(M.ran||0)<60?"browse":"ask";
+  // a walk of 5 minutes or more always counts, however early it stops
+  let verdict=nums||ratio>=0.5||(M.s.kind==="walk"&&(M.ran||0)>=300)?"real":(M.ran||0)<60?"browse":"ask";
   if(verdict==="real"){e.real=true;delete e.browse}else if(verdict==="browse"){e.real=false;e.browse=true}else{e.real=false}
   save();full=full&&verdict==="real";
   if(full&&verdict==="real"&&M.s.kind!=="test"){const w=where();if(w.state==="on"&&M.s.code===weekCodes(w.cycle,w.week)[w.slot]){mv().pos=(mv().pos||0)+1;save()}}if(full&&ring){bell("copper",2);say("Well done.")}
@@ -1460,7 +1468,9 @@ function restoreMove(){let r=null;try{r=JSON.parse(localStorage.getItem(MRUN))}c
   if(!r||!r.s||!Array.isArray(r.s.phases))return false;
   Object.assign(M,r,{on:true,said:new Set(r.said||[])});
   let finish=M.end;for(let k=M.i+1;k<M.s.phases.length;k++)finish+=M.s.phases[k].sec*1000;
-  if(!M.paused&&Date.now()>=finish){M.i=M.s.phases.length;M.end=finish;endMove(true,false);$("doneH").textContent="Session saved";return true}
+  // finished while the app was closed: every part from here on ran to the end, so count it as done
+  if(!M.paused&&Date.now()>=finish){for(let k=M.i;k<M.s.phases.length;k++)if(M.s.phases[k].id!=="rest")M.ran=(M.ran||0)+M.s.phases[k].sec;
+    M.i=M.s.phases.length;M.end=finish;endMove(true,false);$("doneH").textContent="Session saved";return true}
   audio();keepAwake(true);showPhase(true);$("mover").classList.add("on");$("mvPause").textContent=M.paused?"Resume":"Pause";
   holdScreen();clearInterval(mTick);mTick=setInterval(mvTickFn,250);mvTickFn();return true}
 
