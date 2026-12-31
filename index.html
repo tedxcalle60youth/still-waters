@@ -362,6 +362,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
       <button class="btn gold" id="mvGo">Press play</button>
       <button class="btn ghost" id="mvLook">Look through it first</button>
       <button class="btn ghost" id="mvOther">Choose another session</button>
+      <div id="mvSkipLine" class="small" style="text-align:center;margin-top:10px"></div>
     </div>
     <div class="card" id="mvPlanBtn" style="cursor:pointer">
       <div class="row2"><span class="muted small">Your plan</span><span class="muted small" id="mvLevel"></span></div>
@@ -1052,15 +1053,17 @@ const MV={
   chair:{n:"Chair sit-to-stand",h:"Chair behind you, arms crossed on your chest. Sit back and down like this squat until you touch the chair, then stand all the way up.",j:[]},
   oh_squat:{n:"Overhead squats",h:"Hold a towel or stick wide, arms locked straight overhead. Squat as deep as you can with your chest up, then stand.",j:["knee","shoulder"],e:"squat"},
   squat_jump:{n:"Squat jumps",h:"Squat down, jump up, land softly into the next squat.",j:["knee","ankle"],e:"squat"},
+  snatch_pt:{n:"Hang snatch pull through",h:"Broomstick or towel, hands wide. Dip so it lowers to mid-thigh, then stand up fast, shrug, and pull it up with high elbows. At the top, flip it over and catch it with arms straight overhead.",j:["shoulder"],e:"squat"},
+  squat_clean:{n:"Squat clean",h:"Broomstick or towel held at your waist (the book's pictures show dumbbells: no weights here). Dip to the top of your knees, explode up tall, shrug and pull it up with high elbows, then drop under into a full squat with it on the front of your shoulders. Stand up.",j:["knee","shoulder"],e:"squat"},
   squat_reach:{n:"Squat to reach",h:"Squat down, then drive up and reach both arms high.",j:["knee"],e:"chair"},
   sots:{n:"Deep squat press",h:"Hands at your shoulders. Squat down, pressing your arms straight overhead as you go. Stay as low as you can with arms straight, stand up keeping them overhead, then lower them.",j:["knee","shoulder"],e:"squat"},
   lunge_twist:{n:"Lunge, reach and twist",h:"Step forward into a deep lunge, both hands on the floor inside your front foot. Drop the elbow on that side down toward the inside of the foot. Turn your chest open to the same side and reach that same arm straight up. Hand back down, lift your hips to stretch the back of the front leg, sink back into the lunge, stand, and switch legs. The video shows the lunge and elbow part.",j:["knee"],e:"back_lunge"},
-  back_lunge:{n:"Backward lunges",h:"Step back into a lunge, back knee toward the floor, push back up. Switch legs.",j:["knee"],e:"chair"},
+  back_lunge:{n:"Backward lunges",h:"Step back into a lunge, back knee toward the floor, push back up. Switch legs. The book's pictures show dumbbells and a press: here, no weights, hands on hips.",j:["knee"],e:"chair"},
   oh_reverse_lunge:{n:"Overhead backward lunge and twist",h:"Hold a towel or stick overhead. Step back into a lunge and twist your body toward the side of the leg that stepped back. Come up and switch legs.",j:["knee","shoulder"],e:"back_lunge"},
   lateral_lunge:{n:"Side lunge and reach",h:"Step wide to one side and sit back into that hip, other leg straight. Reach down toward the floor with the opposite hand. Push back up and switch sides.",j:["knee","hip"],e:"step_jacks"},
   oh_lateral_lunge:{n:"Overhead side lunges",h:"Arms overhead, step wide and sit into one hip. Switch sides.",j:["knee","hip","shoulder"],e:"lateral_lunge"},
   rdl:{n:"Hip hinge (Romanian deadlift)",h:"Soft knees, push your hips back with a flat back, then squeeze up tall.",j:["back"],e:"birddog"},
-  push_press:{n:"Dip and press",h:"Hands at your shoulders, small knee dip, drive up and press overhead.",j:["shoulder"],e:"squat"},
+  push_press:{n:"Push press",h:"Hold a broomstick or towel across the front of your shoulders. Small dip at the knees, chest tall, chin tucked, then drive with your legs and press it straight overhead.",j:["shoulder"],e:"squat"},
   pushup:{n:"Push-ups",h:"Body straight from head to heels, chest to the floor, push up. Knees down if you need to.",j:["shoulder","wrist"],e:"counterpush"},
   counterpush:{n:"Counter push-ups",h:"Hands on a counter, body straight, chest to the edge, push away.",j:[]},
   pushup_twist:{n:"Push-up with a twist",h:"One push-up, then turn and reach one arm to the sky. Switch sides.",j:["shoulder","wrist"],e:"counterpush"},
@@ -1090,8 +1093,8 @@ const MV={
 const JOINTS=[["knee","Knee"],["shoulder","Shoulder"],["back","Back"],["hip","Hip"],["wrist","Wrist"],["ankle","Ankle"]];
 // Max's dynamic warm-ups, bodyweight (a towel stands in for his stick)
 const DWU=[["squat","pushup","lunge_twist","superman","lateral_lunge"],
-           ["rdl","pushup_twist","squat_reach","oh_lateral_lunge","push_press","oh_reverse_lunge"],
-           ["oh_squat","oh_reverse_lunge","squat_reach","sots","over_under"]];
+           ["rdl","pushup_twist","snatch_pt","oh_lateral_lunge","push_press","oh_reverse_lunge"],
+           ["oh_squat","oh_reverse_lunge","squat_clean","sots","over_under"]];
 const CYCLES=[{key:"B",name:"Getting started",about:"Max's getting-started cycle: his dynamic warm-ups are the workout, with easy walks for recovery."},
               {key:"L1",name:"Level I",about:"Max's Level I workouts A, B and C, bodyweight versions, with interval cardio on Tuesdays."}];
 const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
@@ -1115,34 +1118,44 @@ const nextMonday=d=>{const m=dayStart(d);m.setDate(m.getDate()+((8-m.getDay())%7
 // Where Peter is in the program today
 // The plan is an order of sessions, not dates: the next one waits until Peter does it, on any day he likes.
 // Rest whenever he needs to; nothing is ever "missed". 5 sessions a week stays the aim.
+// The place in the plan comes from what Peter actually did (Dec 31 2026): every real session since this cycle began,
+// in order, done in full or stopped early, timed or added by hand. One that matches the next session moves the plan on;
+// a workout that matches a later one this week moves the plan past it (a walk in between is simply passed);
+// a walk only counts when a walk is next, so it never passes a workout.
+function planPos(M){const from=M.cycleStartT||(M.cycleStart?new Date(M.cycleStart+"T00:00").getTime():0);let pos=0;
+  M.log.filter(l=>l.code&&l.code!=="TEST"&&!l.removed&&(l.skip||(!l.browse&&(l.real===true||(l.real===undefined&&l.full))))&&l.t>=from).sort((a,b)=>a.t-b.t).forEach(l=>{
+    const wk=Math.floor(pos/5),c=weekCodes(M.cycle,wk%3),sl=pos%5,j=c.indexOf(l.code,sl);if(j>=0&&((l.code!=="AR"&&!l.skip)||j===sl))pos=wk*5+j+1});
+  return pos}
 function where(now=new Date()){const M=mv();if(!M.cycleStart)return{state:"test"};
-  const pos=M.pos||0,wk=Math.floor(pos/5);
+  const pos=planPos(M),wk=Math.floor(pos/5);
   return{state:"on",cycle:M.cycle,pos,slot:pos%5,week:wk%3,weeks:wk,round:Math.floor(wk/3)+1};
 }
 function activePains(){const M=mv(),now=Date.now(),o=[];for(const j in M.pain){const r=(M.pain[j]||[]).filter(t=>now-t<14*864e5);if(r.length)o.push([j,r.length])}return o}
 function hurtMoves(){const H=mv().hurt||{},now=Date.now(),o={};for(const m in H)if(now-H[m]<14*864e5)o[m]=H[m];return o}
 // Book pictures: the owner's own copy. book/pictures.bin is locked (AES-256-GCM); only the owner has the code
 // that opens it, and it is never in this code. Once opened, the pictures are kept only on this phone (IndexedDB).
-const BOOKPG={squat:[62],oh_squat:[64],lunge_twist:[70],oh_reverse_lunge:[71],oh_lateral_lunge:[72],lateral_lunge:[73],over_under:[74],pushup:[78],pushup_twist:[82],pike:[83],rdl:[89],push_press:[101],sots:[103],squat_jump:[106],burpee:[111],burpee_pu:[111],side_plank:[124],plank_reach:[127]};
+const BOOKPG={snatch_pt:[112],squat_clean:[114],back_lunge:[75],squat:[62],oh_squat:[64],lunge_twist:[70],oh_reverse_lunge:[71],oh_lateral_lunge:[72],lateral_lunge:[73],over_under:[74],pushup:[78],pushup_twist:[82],pike:[83],rdl:[89],push_press:[101],sots:[103],squat_jump:[106],burpee:[111],burpee_pu:[111],side_plank:[124],plank_reach:[127]};
 const BOOKSKIP={burpee:[5]};
-let BOOK=null;
+let BOOK=null;const BOOKV=2;   // the picture pack version this code expects; older packs refresh with the saved code
 function bookDB(){return new Promise((ok,no)=>{const r=indexedDB.open("stillwaters-book",1);r.onupgradeneeded=()=>r.result.createObjectStore("p");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 async function bookGet(){try{const db=await bookDB();return await new Promise(ok=>{const q=db.transaction("p").objectStore("p").get("pack");q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})}catch(e){return null}}
-async function bookPut(v){const db=await bookDB();return new Promise((ok,no)=>{const t=db.transaction("p","readwrite");v===null?t.objectStore("p").delete("pack"):t.objectStore("p").put(v,"pack");t.oncomplete=()=>ok();t.onerror=()=>no(t.error)})}
+async function bookPut(v,k="pack"){const db=await bookDB();return new Promise((ok,no)=>{const t=db.transaction("p","readwrite");v===null?t.objectStore("p").delete(k):t.objectStore("p").put(v,k);t.oncomplete=()=>ok();t.onerror=()=>no(t.error)})}
+async function bookCode(){try{const db=await bookDB();return await new Promise(ok=>{const q=db.transaction("p").objectStore("p").get("code");q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})}catch(e){return null}}
+const bookOld=()=>BOOK&&(BOOK.v||1)<BOOKV;
 function bookPics(id){if(!BOOK||!BOOKPG[id])return[];const o=[];BOOKPG[id].forEach(pg=>(BOOK.pages[pg]||[]).forEach((u,i)=>{if(!(BOOKSKIP[id]||[]).includes(i))o.push(u)}));return o}
-function bookLine(){const el=$("mvBook");if(!el)return;el.innerHTML=BOOK?`<span class="muted small">Your book's pictures are on this phone ✓</span>`:`<span class="small" style="color:var(--gold)">Add your book's pictures ›</span>`}
+function bookLine(){const el=$("mvBook");if(!el)return;el.innerHTML=bookOld()?`<span class="small" style="color:var(--gold)">Update your book's pictures ›</span>`:BOOK?`<span class="muted small">Your book's pictures are on this phone ✓</span>`:`<span class="small" style="color:var(--gold)">Add your book's pictures ›</span>`}
 async function bookUnlock(code){code=(code||"").trim().replace(/[\s"']/g,"");const b64=code.replace(/-/g,"+").replace(/_/g,"/");
   const raw=Uint8Array.from(atob(b64+"=".repeat((4-b64.length%4)%4)),c=>c.charCodeAt(0));if(raw.length!==32)throw new Error("code");
   const res=await fetch("book/pictures.bin",{cache:"no-store"});if(!res.ok)throw new Error("net");const buf=new Uint8Array(await res.arrayBuffer());
   const key=await crypto.subtle.importKey("raw",raw,"AES-GCM",false,["decrypt"]);
   let plain;try{plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:buf.slice(0,12),additionalData:new TextEncoder().encode("still-waters-book-v1")},key,buf.slice(12))}catch(e){throw new Error("code")}
   const j=JSON.parse(new TextDecoder().decode(plain));if(j.kind!=="max-book-pictures")throw new Error("code");return j}
-$("mvBook").onclick=async()=>{if(BOOK){if(confirm("Remove your book's pictures from this phone? You can add them again any time.")){bookPut(null).then(()=>{BOOK=null;bookLine()})}return}
+$("mvBook").onclick=async()=>{if(BOOK&&!bookOld()){if(confirm("Remove your book's pictures from this phone? You can add them again any time.")){bookPut(null).then(()=>{BOOK=null;bookLine()})}return}
   const code=prompt("Paste the code from Claude here, then tap OK.");if(!code)return;
   $("mvBook").innerHTML='<span class="muted small">Adding your book\'s pictures…</span>';
-  try{const j=await bookUnlock(code);await bookPut(j);BOOK=j;bookLine();alert("Done. Your book's pictures now show in Look through it first, and for any move that has no video.")}
+  try{const j=await bookUnlock(code);await bookPut(j);await bookPut(code.trim(),"code");BOOK=j;bookLine();alert("Done. Your book's pictures now show before every move that has them.")}
   catch(e){bookLine();alert(e.message==="net"?"Couldn't reach the internet. Try again when you have a signal.":"That code didn't work. Copy the whole code from Claude and try again.")}};
-bookGet().then(v=>{BOOK=v;bookLine()});
+bookGet().then(async v=>{BOOK=v;bookLine();if(bookOld()){const c=await bookCode();if(c){try{const j=await bookUnlock(c);await bookPut(j);BOOK=j;bookLine()}catch(e){}}}});
 // Preview: read every move and watch its clip. No timer, nothing recorded.
 function lookThrough(s){if(!s)return;const ids=[];s.phases.forEach(p=>{if(p.id!=="rest"&&MV[p.id]&&!ids.includes(p.id))ids.push(p.id)});
   let h=`<h2>${esc(s.name)}</h2><p class="note" style="text-align:center;margin-top:-6px;font-size:17px">About ${Math.round(sessSec(s)/60)} min. Just looking: nothing is timed or recorded. Tap a move to see it. Tap the picture to see it again.</p>
@@ -1191,10 +1204,10 @@ function session0(code,week){const A=mv().adj,rest=v=>Math.max(20,v+A.rest),rnd=
     if(code==="1C"){const rounds=rnd(10,4),c=circuit(["superman","pushup","burpee"],1,40,0,"",null);const ph=[];
       for(let r=0;r<rounds;r++)["superman","pushup","burpee"].forEach(m=>ph.push(W(m,40,`Workout 1-C · set ${r+1} of ${rounds}`,{note:"Keep moving, no rest. 8 supermans, 10 push-ups, 12 burpees each round if you can."})));
       ph.push({...RS(30,"superman","Log your rounds"),nextId:null,rec:[{k:"rounds",l:"Rounds you finished"}]});
-      return{code,name:"Max workout 1-C",kind:"strength",phases:[...wu,RS(30,"superman","Get ready"),...ph,...coolDown()]}}
-    const mv3=code==="1A"?["squat","pike","superman"]:["pushup","squat_jump","squat","back_lunge"];
-    const note=code==="1A"?"10 to 15 squats, 8 to 10 pike push-ups, 12 to 20 supermans.":"8 push-ups, 8 squat jumps, 8 squats, 8 backward lunges.";
-    const core=code==="1A"?[RS(30,"plank_reach","Optional core"),W("plank_reach",40,"Core",{note:"10 each side."}),W("side_plank",40,"Core",{note:"Switch sides halfway."})]:[];
+      return{code,name:"Max workout 1-C",kind:"strength",phases:[...wu,RS(30,"superman","Get ready"),...ph,RS(30,"plank_reach","Optional core"),W("plank_reach",40,"Core",{note:"10 each side."}),W("side_plank",40,"Core",{note:"Switch sides halfway."}),...coolDown()]}}
+    const mv3=code==="1A"?["squat","push_press","superman"]:["pushup","squat_clean","squat","back_lunge"];
+    const note=code==="1A"?"10 to 15 squats, 8 to 10 push presses with the broomstick, 12 to 20 supermans.":"8 push-ups, 8 squat cleans with the broomstick, 8 squats, 8 backward lunges.";
+    const core=[RS(30,"plank_reach","Optional core"),W("plank_reach",40,"Core",{note:"10 each side."}),W("side_plank",40,"Core",{note:"Switch sides halfway."})];
     return{code,name:`Max workout ${code}`,kind:"strength",phases:[...wu,RS(30,mv3[0],"Get ready"),...circuit(mv3,rnd(4,2),40,rest([60,50,40][week]||40),`Workout ${code}`,note),...core,...coolDown()]}}
   if(code.startsWith("C")){// Max interval cardio, no equipment
     const spec={AA:[30,30,20],BB:[40,40,15],CC:[60,60,10]}[code.slice(1)],hard=["jacks","high_knees","climbers","jog"],ph=[];
@@ -1245,6 +1258,11 @@ function renderMove(){const {w,s:today}=todayPlan(),M=mv(),d=doneToday(),s=mvPic
   else{$("mvTodayName").textContent="Rest";
     $("mvTodaySub").textContent="Rest whenever you need to.";$("mvTodayFigs").innerHTML="";$("mvGo").hidden=true}
   $("mvOther").textContent=s?"Choose another session":"Do an easy walk or another session";
+  {const lastSk=M.log.filter(l=>l.skip&&!l.removed).sort((a,b)=>b.t-a.t)[0],el=$("mvSkipLine");
+    const undo=lastSk&&Date.now()-lastSk.t<36*36e5?`<span class="muted">Skipped: ${esc(lastSk.name)}. </span><a href="#" id="mvUnskip" style="color:var(--gold)">Undo</a>`:"";
+    el.innerHTML=(w.state==="on"&&!mvPick&&today?`<a href="#" id="mvSkipSess" style="color:var(--faint)">Skip this one and go to the next ›</a>`:"")+(undo?`<div style="margin-top:8px">${undo}</div>`:"");
+    if($("mvSkipSess"))$("mvSkipSess").onclick=ev=>{ev.preventDefault();M.log.unshift({id:uid(),t:Date.now(),kind:today.kind,code:today.code,name:today.name,sec:0,skip:true,real:false,browse:true});save();renderMove()};
+    if($("mvUnskip"))$("mvUnskip").onclick=ev=>{ev.preventDefault();lastSk.removed=true;save();renderMove()}}
   const pains=activePains(),notes=[];
   if(M.adj.rest)notes.push(`Rest between rounds ${M.adj.rest>0?"+":""}${M.adj.rest} s, from your feedback.`);
   if(M.adj.rounds)notes.push(`${M.adj.rounds>0?"+":""}${M.adj.rounds} round${Math.abs(M.adj.rounds)>1?"s":""}, from your feedback.`);
@@ -1258,8 +1276,8 @@ function renderMove(){const {w,s:today}=todayPlan(),M=mv(),d=doneToday(),s=mvPic
   $("mvLevel").textContent=`${daysThisWeek()} of 5 days this week`;
   const TT=M.tests.filter(t=>!t.browse),t=TT[0];$("mvTestLine").textContent=t?markLine(t,TT[TT.length-1]):"Not done yet";
   $("mvTestAct").textContent=t?"See your results":"Enter numbers";
-  $("mvLog").innerHTML=M.log.filter(isReal).slice(0,10).map(l=>`<div class="night" data-lid="${l.id}" style="cursor:pointer"><span style="flex:1">${esc(l.name)}${l.full?"":" (stopped early)"}${l.how?` · ${({easy:"too easy",right:"just right",hard:"too hard"})[l.how]}`:""}</span><span class="muted">${new Date(l.t).toLocaleDateString(undefined,{month:"short",day:"numeric"})} · ${new Date(l.t).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</span><span class="h" style="width:56px">${fmt(l.sec)}</span></div>`).join("")||`<p class="muted small" style="padding:10px 0">Your sessions will show here.</p>`;
-  $("mvLog").insertAdjacentHTML("beforeend",`<div class="night" id="mvAddWalk" style="cursor:pointer"><span class="small" style="flex:1;color:var(--gold)">Add a walk the app missed ›</span></div>`);
+  $("mvLog").innerHTML=M.log.filter(isReal).slice(0,10).map(l=>`<div class="night" data-lid="${l.id}" style="cursor:pointer"><span style="flex:1">${esc(l.name)}${l.full||l.added?"":" (stopped early)"}${l.how?` · ${({easy:"too easy",right:"just right",hard:"too hard"})[l.how]}`:""}</span><span class="muted">${new Date(l.t).toLocaleDateString(undefined,{month:"short",day:"numeric"})} · ${new Date(l.t).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</span><span class="h" style="width:56px">${fmt(l.sec)}</span></div>`).join("")||`<p class="muted small" style="padding:10px 0">Your sessions will show here.</p>`;
+  $("mvLog").insertAdjacentHTML("beforeend",`<div class="night" id="mvAddWalk" style="cursor:pointer"><span class="small" style="flex:1;color:var(--gold)">Add a session the app missed ›</span></div>`);
   {const rm=M.log.filter(l=>l.removed);if(rm.length)$("mvLog").insertAdjacentHTML("beforeend",`<div class="night" id="mvRemoved" style="cursor:pointer"><span class="small muted" style="flex:1">Removed workouts (${rm.length}) ›</span></div>`)}
   $("mvAddWalk").onclick=addWalkSheet;
   $("mvLog").querySelectorAll("[data-lid]").forEach(r=>r.onclick=()=>{const l=mv().log.find(x=>x.id===r.dataset.lid);if(l)entrySheet(l)});
@@ -1300,8 +1318,8 @@ function testForm(pre){pre=pre&&typeof pre==="object"&&!(pre instanceof Event)?p
   $("sheet").dataset.kind="markers";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
   $("mkSave").onclick=()=>{const r={t:Date.now()};let any=false;MK.forEach(([k])=>{const v=$("mk_"+k).value;if(v!==""){r[k]=+v;any=true}});
     if(any){const M=mv(),w=where();M.tests.unshift(r);
-      if(w.state==="test"){M.cycleStart=dayKey();M.pos=0}
-      else if(M.upNext){M.upNext=false;M.cycle=Math.min(M.cycle+1,CYCLES.length-1);M.cycleStart=dayKey();M.pos=0;M.fb=[];M.adj={rest:0,rounds:0}}
+      if(w.state==="test"){M.cycleStart=dayKey();M.cycleStartT=Date.now();M.pos=0}
+      else if(M.upNext){M.upNext=false;M.cycle=Math.min(M.cycle+1,CYCLES.length-1);M.cycleStart=dayKey();M.cycleStartT=Date.now();M.pos=0;M.fb=[];M.adj={rest:0,rounds:0}}
       save()}
     $("sheet").classList.remove("on");$("sheetBg").classList.remove("on");renderMove();if(any)setTimeout(()=>testReport(r,mv().tests.filter(t=>!t.browse)[1]),380)};
 }
@@ -1371,11 +1389,14 @@ function numbersForm(e,then){const rs=recsOf(e);if(!rs.length){if(then)then();re
   if(then)$("sheetBody").querySelector("[data-close]").addEventListener("click",()=>setTimeout(then,350),{once:true})}
 // A walk done without the app (or one the app lost): the owner adds the day and minutes by hand.
 function addWalkSheet(){const y=new Date(Date.now()-864e5),ds=`${y.getFullYear()}-${String(y.getMonth()+1).padStart(2,"0")}-${String(y.getDate()).padStart(2,"0")}`;
-  $("sheetBody").innerHTML=`<h2>Add a walk</h2><div class="mk" style="margin:10px 0"><span>Day</span><input type="date" id="awDay" value="${ds}"></div><div class="mk" style="margin:10px 0"><span>Minutes</span><input type="number" inputmode="numeric" id="awMin" placeholder="23"></div><button class="btn gold" id="awSave">Save walk</button><button class="btn ghost" data-close>Cancel</button>`;
+  const w=where(),codes=w.state==="on"?[...new Set(weekCodes(w.cycle,w.week))]:["AR"],opts=codes.map(c=>{let s=null;try{s=session(c,w.week||0)}catch(e){}return s?[c,s.name,s.kind]:null}).filter(Boolean);
+  const nx=w.state==="on"?weekCodes(w.cycle,w.week)[w.slot]:"AR";
+  $("sheetBody").innerHTML=`<h2>Add a session</h2><div class="mk" style="margin:10px 0"><span>What</span><select id="awWhat" style="font-size:17px;max-width:60%">${opts.map(([c,n])=>`<option value="${c}"${c===nx?" selected":""}>${esc(n)}</option>`).join("")}</select></div><div class="mk" style="margin:10px 0"><span>Day</span><input type="date" id="awDay" value="${ds}"></div><div class="mk" style="margin:10px 0"><span>Minutes</span><input type="number" inputmode="numeric" id="awMin" placeholder="23"></div><button class="btn gold" id="awSave">Save</button><button class="btn ghost" data-close>Cancel</button>`;
   $("sheet").dataset.kind="addwalk";$("sheet").classList.add("on");$("sheetBg").classList.add("on");
   $("awSave").onclick=()=>{const m=Math.round(+$("awMin").value),d=$("awDay").value;if(!(m>0&&m<=600)||!d){$("awMin").focus();return}
     const [Y,Mo,D]=d.split("-").map(Number),t=new Date(Y,Mo-1,D,12,0).getTime();
-    mv().log.push({id:uid(),t,kind:"walk",code:"AR",name:"Easy walk (active recovery)",sec:m*60,ran:m*60,full:false,real:true,added:true});mv().log.sort((a,b)=>b.t-a.t);
+    const o=opts.find(x=>x[0]===$("awWhat").value)||["AR","Easy walk (active recovery)","walk"];
+    mv().log.push({id:uid(),t,kind:o[2],code:o[0],name:o[1],sec:m*60,ran:m*60,full:false,real:true,added:true});mv().log.sort((a,b)=>b.t-a.t);
     save();$("sheet").classList.remove("on");$("sheetBg").classList.remove("on");renderMove()}}
 function entrySheet(l){const isT=l.code==="TEST",rs=recsOf(l);
   $("sheetBody").innerHTML=`<h2>${esc(l.name)}</h2><p class="note" style="text-align:center;margin-top:-6px;font-size:16px">${new Date(l.t).toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})} · ${new Date(l.t).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})} · ${fmt(l.sec)}</p>
@@ -1409,6 +1430,10 @@ setTimeout(loadVoice,1500);
 let vOuts=[];
 function speak(parts,waited){parts=parts.filter(Boolean);if(!parts.length)return;
   if(!waited&&!parts.every(x=>VBUF[x])){const t0=Date.now();Promise.race([loadVoice(),new Promise(r=>setTimeout(r,2000))]).then(()=>{if(Date.now()-t0<2500)speak(parts,true)});return}
+  // The recorded voice goes out through the same sound engine as the bells, so it follows AirPlay to the TV.
+  // Wake the engine first, the same way the bells do; only fall back to the phone's own voice if a clip is missing.
+  if(parts.every(x=>VBUF[x])){try{audio()}catch(e){}
+    if(AC&&AC.state!=="running"){const c=AC;AC.resume().then(()=>{if(c===AC&&AC.state==="running")speak(parts,true)},()=>{acStuck=true});try{watchStuck()}catch(e){}return}}
   if(AC&&AC.state==="running"&&parts.every(x=>VBUF[x])){vOuts.forEach(o=>{try{o.stop()}catch(e){}});vOuts=[];try{speechSynthesis.cancel()}catch(e){}
     let t=AC.currentTime+.05;parts.forEach(x=>{const b=VBUF[x],src=AC.createBufferSource(),g=AC.createGain();src.buffer=b;g.gain.value=Math.max(.35,S.settings.vol)*1.1;src.connect(g);g.connect(master);src.start(t);vOuts.push(src);t+=b.duration+.08});return}
   say(parts.join(" "))}
