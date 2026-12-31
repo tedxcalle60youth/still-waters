@@ -354,6 +354,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
   <div class="bar"><button class="ib" data-go="home"><svg viewBox="0 0 24 24"><path d="M15 18 9 12l6-6"/></svg></button><div class="ttl">Movement</div><span class="ib"></span></div>
   <div class="wrap">
     <p class="muted small" id="mvWhere" style="text-align:center;margin:14px 0 0"></p>
+    <div class="card" id="mvWeekQ" hidden style="margin-top:10px;border:1px solid var(--gold)"></div>
     <div class="card" style="margin-top:10px">
       <span class="muted small" id="mvTodayLbl">Today</span>
       <div class="big" id="mvTodayName" style="margin-top:4px"></div>
@@ -1122,10 +1123,15 @@ const nextMonday=d=>{const m=dayStart(d);m.setDate(m.getDate()+((8-m.getDay())%7
 // in order, done in full or stopped early, timed or added by hand. One that matches the next session moves the plan on;
 // a workout that matches a later one this week moves the plan past it (a walk in between is simply passed);
 // a walk only counts when a walk is next, so it never passes a workout.
-function planPos(M){const from=M.cycleStartT||(M.cycleStart?new Date(M.cycleStart+"T00:00").getTime():0);let pos=0;
-  M.log.filter(l=>l.code&&l.code!=="TEST"&&!l.removed&&(l.skip||(!l.browse&&(l.real===true||(l.real===undefined&&l.full))))&&l.t>=from).sort((a,b)=>a.t-b.t).forEach(l=>{
-    const wk=Math.floor(pos/5),c=weekCodes(M.cycle,wk%3),sl=pos%5,j=c.indexOf(l.code,sl);if(j>=0&&((l.code!=="AR"&&!l.skip)||j===sl))pos=wk*5+j+1});
-  return pos}
+// At the end of each week of sessions Peter is asked (never forced): move on, or repeat the week. Repeating steps back 5.
+function planState(M){const from=M.cycleStartT||(M.cycleStart?new Date(M.cycleStart+"T00:00").getTime():0);let pos=0,pending=false,weekFrom=from,lastWeek=null;
+  const ev=M.log.filter(l=>l.code&&l.code!=="TEST"&&!l.removed&&(l.skip||(!l.browse&&(l.real===true||(l.real===undefined&&l.full))))&&l.t>=from).map(l=>({t:l.t,l}))
+    .concat((M.wkDec||[]).filter(d=>d.t>=from).map(d=>({t:d.t,d}))).sort((a,b)=>a.t-b.t);
+  ev.forEach(e=>{if(e.d){if(pending){if(e.d.c==="repeat")pos-=5;pending=false}return}
+    const l=e.l,wk=Math.floor(pos/5),c=weekCodes(M.cycle,wk%3),sl=pos%5,j=c.indexOf(l.code,sl);
+    if(j>=0&&((l.code!=="AR"&&!l.skip)||j===sl)){pending=false;pos=wk*5+j+1;if(pos%5===0){pending=true;lastWeek={wk,from:weekFrom,to:l.t};weekFrom=l.t+1}}});
+  return{pos,pending,lastWeek}}
+function planPos(M){return planState(M).pos}
 function where(now=new Date()){const M=mv();if(!M.cycleStart)return{state:"test"};
   const pos=planPos(M),wk=Math.floor(pos/5);
   return{state:"on",cycle:M.cycle,pos,slot:pos%5,week:wk%3,weeks:wk,round:Math.floor(wk/3)+1};
@@ -1246,6 +1252,36 @@ $("moveCard").onclick=()=>show("move");
 $("doorBasics").onclick=()=>{$("sheetBody").innerHTML=`<h2>Daily basics</h2><p class="note" style="text-align:center">Coming next, after Movement is working for you: water, protein at each meal, vegetables. A few taps a day, never a food log. Vitamins only after a blood test with your doctor.</p><button class="btn gold" data-close>Close</button>`;
   $("sheet").dataset.kind="basics";$("sheet").classList.add("on");$("sheetBg").classList.add("on")};
 
+/* End of a week: what comes next, a recommendation from his own answers, and his choice */
+function weekQ(w){const el=$("mvWeekQ"),M=mv(),st=w.state==="on"?planState(M):null;
+  if(!st||!st.pending||!st.lastWeek){el.hidden=true;return}
+  const lw=st.lastWeek,done=M.log.filter(l=>isReal(l)&&!l.removed&&l.t>=lw.from&&l.t<=lw.to&&l.code!=="AR");
+  const how=done.map(l=>l.how).filter(Boolean),slips=done.reduce((a,l)=>a+Object.values(l.form||{}).filter(v=>v===0).length,0);
+  const hard=how.includes("hard"),easy=how.length&&how.every(h=>h==="easy"),right=how.includes("right");
+  const nm=c=>{try{return session(c,0).name}catch(e){return c}},mvs=(wk)=>{const o=new Set();[...new Set(weekCodes(M.cycle,wk))].forEach(c=>{try{session(c,wk).phases.forEach(p=>{if(p.id!=="rest")o.add(p.id)})}catch(e){}});return o};
+  const thisWk=lw.wk%3,nextWk=(lw.wk+1)%3,a=mvs(thisWk),b=mvs(nextWk),add=[...b].filter(x=>!a.has(x)).map(x=>MV[x].n),drop=[...a].filter(x=>!b.has(x)).map(x=>MV[x].n);
+  const nextNames=[...new Set(weekCodes(M.cycle,nextWk).filter(c=>c!=="AR"))].map(nm);
+  // reps: the same session's total, first time this week against the last time
+  const tot=l=>Object.values(l.reps||{}).reduce((a,v)=>a+(+v||0),0);let trend=null;
+  [...new Set(done.map(l=>l.code))].forEach(c=>{const r=done.filter(l=>l.code===c&&tot(l)>0).sort((x,y)=>x.t-y.t);if(r.length>1){const d=tot(r[r.length-1])-tot(r[0]);trend=trend===null?d:trend+d}});
+  const cnt=k=>how.filter(h=>h===k).length,felt=[["easy","too easy"],["right","just right"],["hard","too hard"]].filter(([k])=>cnt(k)).map(([k,t])=>`${t} ×${cnt(k)}`).join(", ");
+  const sets=done.reduce((a,l)=>a+Object.keys(l.form||{}).length,0);
+  const how1=`${done.length} workout${done.length===1?"":"s"}. Felt: ${felt||"not rated"}. Form: ${sets?(slips?`slipped ${slips} of ${sets} sets`:`good on all ${sets} sets`):"not marked"}. Reps: ${trend===null?"not enough to compare":trend>0?"went up":trend<0?"went down":"held steady"}.`;
+  let rec,why;
+  if(hard){rec="repeat";why="You marked a session too hard."}
+  else if(slips){rec="repeat";why="Your form slipped, and slipped sets don't count toward moving up."}
+  else if(trend!==null&&trend<0){rec="repeat";why="Your reps went down during the week."}
+  else{rec="go";why=trend!==null?"Your form held and your reps held or went up.":"Your form held, and nothing this week points to staying."}
+  el.innerHTML=`<span class="muted small">Week ${lw.wk%3+1} done</span><h3 style="margin-top:4px">Move on to week ${nextWk+1}, or repeat week ${thisWk+1}?</h3>
+   <p class="small muted" style="margin:8px 0 0">This week: ${esc(how1)}</p>
+   <p class="small" style="margin:8px 0 0">Next week: ${esc(nextNames.join(", "))}.</p>
+   ${add.length?`<p class="small" style="margin:6px 0 0">New moves: ${esc(add.join(", "))}.</p>`:""}${drop.length?`<p class="small muted" style="margin:6px 0 0">Leaving: ${esc(drop.join(", "))}.</p>`:""}
+   <p class="small" style="margin:8px 0 0"><b style="color:var(--gold)">My suggestion: ${rec==="go"?`move on to week ${nextWk+1}`:`repeat week ${thisWk+1}`}.</b> ${esc(why)}</p>
+   <button class="btn ${rec==="go"?"gold":"ghost"}" id="wkGo">Move on to week ${nextWk+1}</button><button class="btn ${rec==="repeat"?"gold":"ghost"}" id="wkRep">Repeat week ${thisWk+1}</button>
+   <p class="muted small" style="margin:6px 0 0;text-align:center">Your choice. Pressing play on the next session also moves you on.</p>`;
+  el.hidden=false;
+  $("wkGo").onclick=()=>{(M.wkDec=M.wkDec||[]).push({t:Math.max(Date.now(),lw.to+1),c:"go"});save();renderMove()};
+  $("wkRep").onclick=()=>{(M.wkDec=M.wkDec||[]).push({t:Math.max(Date.now(),lw.to+1),c:"repeat"});save();renderMove()}}
 /* Movement screen */
 let mvPick=null;
 function renderMove(){const {w,s:today}=todayPlan(),M=mv(),d=doneToday(),s=mvPick||today;
@@ -1258,6 +1294,7 @@ function renderMove(){const {w,s:today}=todayPlan(),M=mv(),d=doneToday(),s=mvPic
   else{$("mvTodayName").textContent="Rest";
     $("mvTodaySub").textContent="Rest whenever you need to.";$("mvTodayFigs").innerHTML="";$("mvGo").hidden=true}
   $("mvOther").textContent=s?"Choose another session":"Do an easy walk or another session";
+  weekQ(w);
   {const lastSk=M.log.filter(l=>l.skip&&!l.removed).sort((a,b)=>b.t-a.t)[0],el=$("mvSkipLine");
     const undo=lastSk&&Date.now()-lastSk.t<36*36e5?`<span class="muted">Skipped: ${esc(lastSk.name)}. </span><a href="#" id="mvUnskip" style="color:var(--gold)">Undo</a>`:"";
     el.innerHTML=(w.state==="on"&&!mvPick&&today?`<a href="#" id="mvSkipSess" style="color:var(--faint)">Skip this one and go to the next ›</a>`:"")+(undo?`<div style="margin-top:8px">${undo}</div>`:"");
